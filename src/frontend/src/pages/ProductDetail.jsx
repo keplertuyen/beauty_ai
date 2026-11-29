@@ -57,16 +57,22 @@ function getRoutineInfo(categoryName, department) {
   const cat = (categoryName || '').toLowerCase();
   if (cat.includes('cleanser') || cat.includes('wash')) {
     return {
-      step: 'Step 1: Cleanse',
       time: 'AM & PM',
-      tip: 'Use as the foundational first step to remove impurities without stripping skin barrier.',
+      tips: [
+        'Wet face with lukewarm water and massage a gentle amount onto skin for 30–60 seconds.',
+        'Rinse thoroughly and pat dry with a clean towel without rubbing.',
+        'Follow with toner, serum, and moisturizer while skin is still slightly damp.',
+      ],
     };
   }
   if (cat.includes('toner')) {
     return {
-      step: 'Step 2: Tone & Balance',
       time: 'AM & PM',
-      tip: 'Apply directly onto clean skin to restore hydration and prep skin for serums.',
+      tips: [
+        'Apply right after cleansing using clean palms or a soft cotton pad.',
+        'Gently press across face and neck to replenish hydration and prep skin.',
+        'Follow immediately with your targeted serum and moisturizer.',
+      ],
     };
   }
   if (
@@ -82,50 +88,73 @@ function getRoutineInfo(categoryName, department) {
       cat.includes('bha') ||
       cat.includes('exfoliat');
     return {
-      step: 'Step 3: Treat & Target',
       time: isNightOnly ? 'PM Only' : 'AM & PM',
-      tip: 'Dispense 3-4 drops and gently press into skin before heavier moisturizers.',
+      tips: [
+        'Apply after cleansing and toning onto clean, slightly damp skin.',
+        'Dispense 3–4 drops and gently press evenly across face and neck (avoiding direct eye contact).',
+        isNightOnly
+          ? 'Follow with a barrier moisturizer, and wear broad-spectrum SPF 30+ every morning.'
+          : 'Follow with moisturizer to seal in hydration, and finish with SPF 30+ in the morning.',
+      ],
     };
   }
   if (cat.includes('eye')) {
     return {
-      step: 'Step 4a: Eye Care',
       time: 'AM & PM',
-      tip: 'Gently pat a rice-grain amount around orbital eye contours with your ring finger.',
+      tips: [
+        'Use a rice-grain amount for both eyes after serum and before heavy creams.',
+        'Gently tap along the orbital bone with your ring finger—avoid pulling delicate skin.',
+        'Keep slightly away from the lash line to prevent product migration into eyes.',
+      ],
     };
   }
   if (cat.includes('sunscreen') || cat.includes('sun')) {
     return {
-      step: 'Step 5: Sun Protection',
       time: 'AM Only',
-      tip: 'Apply generously as the final morning step 15 minutes prior to sun exposure.',
+      tips: [
+        'Apply generously (two-finger length for face and neck) as the final step of your morning skincare.',
+        'Apply 15 minutes before sun exposure and allow to set before makeup.',
+        'Reapply every 2–3 hours during direct sun exposure or after swimming/sweating.',
+      ],
     };
   }
   if (cat.includes('mask')) {
     return {
-      step: 'Weekly Special Treatment',
       time: 'PM (2–3x / week)',
-      tip: 'Apply an even layer on cleansed skin, leaving on according to formula guidance.',
+      tips: [
+        'Apply an even layer onto freshly cleansed, dry skin, avoiding the eye and lip areas.',
+        'Leave on for the duration stated on packaging, then rinse or gently tissue off.',
+        'Follow with hydrating serum and moisturizer to lock in comfort.',
+      ],
     };
   }
   if (cat.includes('oil')) {
     return {
-      step: 'Step 5: Seal & Nourish',
       time: 'PM',
-      tip: 'Warm 2 drops in palms and press over moisturizer to lock in moisture and nourish lipid barrier.',
+      tips: [
+        'Warm 2–3 drops between palms after applying your water-based serums and moisturizer.',
+        'Press gently onto face and neck to seal in moisture and support the lipid barrier.',
+        'Adjust drop count based on skin dryness and seasonal humidity.',
+      ],
     };
   }
   if (cat.includes('moisturiz') || cat.includes('cream') || cat.includes('lotion')) {
     return {
-      step: 'Step 4: Moisturize & Barrier',
       time: 'AM & PM',
-      tip: 'Massage evenly onto face and neck to seal in hydration and reinforce skin barrier.',
+      tips: [
+        'Take a pearl-sized amount after applying serums or treatments.',
+        'Smooth evenly over face and neck using gentle upward strokes until absorbed.',
+        'In the morning, follow with broad-spectrum sunscreen (SPF 30+).',
+      ],
     };
   }
   return {
-    step: 'Skincare Support',
-    time: 'Daily',
-    tip: 'Incorporate into your daily skincare regimen according to instructions.',
+    time: 'AM & PM',
+    tips: [
+      'Apply an appropriate amount onto clean skin according to packaging directions.',
+      'Layer from lightest water-based texture to richest cream or oil.',
+      'Patch-test before first use if you have reactive or sensitive skin.',
+    ],
   };
 }
 
@@ -1267,24 +1296,14 @@ export default function ProductDetail() {
                   </div>
                 )}
 
-                {product.how_to_use && (
-                  <div className="pd-how-block">
-                    <h3 className="pd-block-heading">{t('pd_how_to_use', 'How to Use')}</h3>
-                    <div className="pd-how-box">
-                      <p>{product.how_to_use}</p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Department Context Card / Routine Positioning Card (placed below Product Description) */}
-                {routine ? (
+                {/* How to Use (placed below Product Description, with AM/PM timing badge and no "Step X" label) */}
+                {routine || product.how_to_use ? (
                   <div className="pd-routine-section">
-                    <h3 className="pd-block-heading" style={{ marginBottom: '12px' }}>
-                      Routine Placement
-                    </h3>
-                    <div className="pd-routine-card">
-                      <div className="pd-routine-header">
-                        <span className="pd-routine-step-badge">{routine.step}</span>
+                    <div className="pd-routine-header" style={{ marginBottom: '12px' }}>
+                      <h3 className="pd-block-heading" style={{ marginBottom: 0 }}>
+                        {t('pd_how_to_use', 'How to Use')}
+                      </h3>
+                      {routine?.time && (
                         <span className="pd-routine-time-badge">
                           {routine.time.includes('AM') && (
                             <Sun size={13} style={{ marginRight: 3, verticalAlign: 'middle' }} />
@@ -1294,8 +1313,32 @@ export default function ProductDetail() {
                           )}
                           {routine.time}
                         </span>
-                      </div>
-                      <p className="pd-routine-tip">{routine.tip}</p>
+                      )}
+                    </div>
+                    <div className="pd-routine-card">
+                      {product.how_to_use && (
+                        <p className="pd-routine-tip" style={{ color: '#2C2018', fontWeight: 500 }}>
+                          {product.how_to_use}
+                        </p>
+                      )}
+                      {routine?.tips?.length > 0 && (
+                        <ul
+                          style={{
+                            margin: 0,
+                            paddingLeft: '18px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '6px',
+                            color: '#574B42',
+                            fontSize: '0.88rem',
+                            lineHeight: 1.55,
+                          }}
+                        >
+                          {routine.tips.map((tipItem, idx) => (
+                            <li key={idx}>{tipItem}</li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   </div>
                 ) : department === 'Tools & Brushes' ? (
