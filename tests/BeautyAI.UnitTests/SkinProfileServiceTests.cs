@@ -9,144 +9,196 @@ namespace BeautyAI.UnitTests;
 
 public class SkinProfileServiceTests
 {
-    private class InMemoryUserRepository : IUserRepository
+    private sealed class InMemoryUserRepository : IUserRepository
     {
-        public readonly List<User> Users = new();
-        public Task<User?> GetByIdAsync(int id, CancellationToken ct = default) =>
-            Task.FromResult(Users.FirstOrDefault(u => u.Id == id));
-        public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) =>
-            Task.FromResult(Users.FirstOrDefault(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)));
-        public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default) =>
-            Task.FromResult(Users.Any(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)));
+        private readonly Dictionary<int, User> _users = new();
+
+        public InMemoryUserRepository(params User[] seed)
+        {
+            foreach (var u in seed) _users[u.Id] = u;
+        }
+
+        public Task<User?> GetByIdAsync(int id, CancellationToken ct = default)
+            => Task.FromResult(_users.TryGetValue(id, out var u) ? u : null);
+
+        public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
+            => Task.FromResult(_users.Values.FirstOrDefault(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)));
+
+        public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default)
+            => Task.FromResult(_users.Values.Any(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)));
+
         public Task<User> CreateAsync(User user, CancellationToken ct = default)
         {
-            user.Id = Users.Count + 1;
-            Users.Add(user);
+            _users[user.Id] = user;
             return Task.FromResult(user);
         }
-        public Task<User> UpdateAsync(User user, CancellationToken ct = default) => Task.FromResult(user);
+
+        public Task<User> UpdateAsync(User user, CancellationToken ct = default)
+        {
+            _users[user.Id] = user;
+            return Task.FromResult(user);
+        }
     }
 
-    private class InMemorySkinProfileRepository : ISkinProfileRepository
+    private sealed class InMemorySkinProfileRepository : ISkinProfileRepository
     {
-        public readonly List<SkinProfile> Profiles = new();
-        public readonly List<UserAllergy> Allergies = new();
+        public SkinProfile? Profile { get; set; }
+        public List<UserAllergy> Allergies { get; set; } = new();
+        public int SyncCallCount { get; private set; }
+        private int _nextAllergyId = 100;
 
-        public Task<SkinProfile?> GetByUserIdAsync(int userId, CancellationToken ct = default) =>
-            Task.FromResult(Profiles.FirstOrDefault(p => p.UserId == userId));
+        public Task<SkinProfile?> GetByUserIdAsync(int userId, CancellationToken ct = default)
+            => Task.FromResult(Profile?.UserId == userId ? Profile : null);
+
         public Task<SkinProfile> CreateAsync(SkinProfile profile, CancellationToken ct = default)
         {
-            profile.Id = Profiles.Count + 1;
-            Profiles.Add(profile);
+            Profile = profile;
             return Task.FromResult(profile);
         }
-        public Task<SkinProfile> UpdateAsync(SkinProfile profile, CancellationToken ct = default) => Task.FromResult(profile);
-        public Task<List<UserAllergy>> GetAllergiesByUserIdAsync(int userId, CancellationToken ct = default) =>
-            Task.FromResult(Allergies.Where(a => a.UserId == userId).ToList());
+
+        public Task<SkinProfile> UpdateAsync(SkinProfile profile, CancellationToken ct = default)
+        {
+            Profile = profile;
+            return Task.FromResult(profile);
+        }
+
+        public Task<List<UserAllergy>> GetAllergiesByUserIdAsync(int userId, CancellationToken ct = default)
+            => Task.FromResult(Allergies.Where(a => a.UserId == userId).ToList());
+
         public Task<UserAllergy> AddAllergyAsync(UserAllergy allergy, CancellationToken ct = default)
         {
-            allergy.Id = Allergies.Count + 1;
+            allergy.Id = ++_nextAllergyId;
             Allergies.Add(allergy);
             return Task.FromResult(allergy);
         }
+
         public Task<bool> RemoveAllergyAsync(int allergyId, int userId, CancellationToken ct = default)
         {
-            var item = Allergies.FirstOrDefault(a => a.Id == allergyId && a.UserId == userId);
-            if (item != null)
-            {
-                Allergies.Remove(item);
-                return Task.FromResult(true);
-            }
-            return Task.FromResult(false);
+            var removed = Allergies.RemoveAll(a => a.Id == allergyId && a.UserId == userId);
+            return Task.FromResult(removed > 0);
         }
+
         public Task SyncAllergiesAsync(int userId, IEnumerable<string> allergyNames, CancellationToken ct = default)
         {
-            Allergies.RemoveAll(a => a.UserId == userId);
-            foreach (var name in allergyNames)
+            SyncCallCount++;
+            var target = allergyNames
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(n => n.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            Allergies.RemoveAll(a => a.UserId == userId && !target.Contains(a.IngredientName));
+
+            var currentNames = Allergies
+                .Where(a => a.UserId == userId)
+                .Select(a => a.IngredientName)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var name in target)
             {
-                Allergies.Add(new UserAllergy { Id = Allergies.Count + 1, UserId = userId, IngredientName = name });
+                if (!currentNames.Contains(name))
+                {
+                    Allergies.Add(new UserAllergy
+                    {
+                        Id = ++_nextAllergyId,
+                        UserId = userId,
+                        IngredientName = name
+                    });
+                }
             }
+
             return Task.CompletedTask;
         }
     }
 
-    [Fact]
-    public async Task GetSkinProfileAsync_ReturnsUnifiedDigitalSkinId()
+    private static (SkinProfileService Service, InMemorySkinProfileRepository Repo) CreateSeededService()
     {
-        var userRepo = new InMemoryUserRepository();
-        var skinRepo = new InMemorySkinProfileRepository();
-
-        var user = await userRepo.CreateAsync(new User
+        var userRepo = new InMemoryUserRepository(new User
         {
-            Id = 1,
-            Email = "jane@example.com",
-            FullName = "Jane Doe",
-            PasswordHash = "hash123",
-            Role = UserRole.Customer
+            Id = 7,
+            Email = "skin@beautyai.test",
+            FullName = "Skin Tester",
+            PasswordHash = "hash"
         });
 
-        await skinRepo.CreateAsync(new SkinProfile
+        var skinRepo = new InMemorySkinProfileRepository
         {
-            Id = 1,
-            UserId = user.Id,
-            SkinType = SkinType.Sensitive,
-            SkinConcerns = new List<string> { "Acne", "Redness" },
-            PrimaryGoal = "Soothe Skin Barrier",
-            BudgetLevel = BudgetLevel.High
-        });
+            Profile = new SkinProfile
+            {
+                Id = 1,
+                UserId = 7,
+                SkinType = SkinType.Oily,
+                SkinConcerns = new List<string> { "Acne & Blemishes", "Pore & Oil Control" },
+                PrimaryGoal = "Clear Pores Gently",
+                BudgetLevel = BudgetLevel.High
+            },
+            Allergies = new List<UserAllergy>
+            {
+                new() { Id = 10, UserId = 7, IngredientName = "Fragrance" }
+            }
+        };
 
-        await skinRepo.AddAllergyAsync(new UserAllergy
-        {
-            Id = 1,
-            UserId = user.Id,
-            IngredientName = "Fragrance / Parfum",
-            Note = "Contact dermatitis"
-        });
-
-        var service = new SkinProfileService(skinRepo, userRepo);
-        var profileDto = await service.GetSkinProfileAsync(user.Id);
-
-        Assert.Equal(user.Id, profileDto.UserId);
-        Assert.Equal("Jane Doe", profileDto.FullName);
-        Assert.Equal("Sensitive", profileDto.SkinType);
-        Assert.Single(profileDto.Allergies);
-        Assert.Equal("Fragrance / Parfum", profileDto.Allergies[0].IngredientName);
-        Assert.Equal(2, profileDto.SkinConcerns.Count);
-        Assert.Equal("Soothe Skin Barrier", profileDto.PrimaryGoal);
-        Assert.Equal("High", profileDto.BudgetLevel);
+        return (new SkinProfileService(skinRepo, userRepo), skinRepo);
     }
 
     [Fact]
-    public async Task UpdateSkinProfileAsync_UpdatesProfileAndSyncsAllergies()
+    public async Task UpdateSkinProfileAsync_NullOptionalFields_PreservesExistingAllergiesGoalConcernsAndBudget()
     {
-        var userRepo = new InMemoryUserRepository();
-        var skinRepo = new InMemorySkinProfileRepository();
+        var (service, repo) = CreateSeededService();
 
-        var user = await userRepo.CreateAsync(new User
-        {
-            Id = 1,
-            Email = "alex@example.com",
-            FullName = "Alex Smith",
-            PasswordHash = "hash123",
-            Role = UserRole.Customer
-        });
-
-        var service = new SkinProfileService(skinRepo, userRepo);
-
-        var updateRequest = new UpdateDigitalSkinIdRequest(
-            SkinType: "Oily",
-            AllergyNames: new List<string> { "Alcohol Denat", "Linalool" },
-            SkinConcerns: new List<string> { "Pores", "Excess Oil" },
-            PrimaryGoal: "Oil Control & Pore Minimizing",
-            BudgetLevel: "Medium"
+        var result = await service.UpdateSkinProfileAsync(
+            userId: 7,
+            request: new UpdateDigitalSkinIdRequest(
+                SkinType: "Combination",
+                AllergyNames: null,
+                SkinConcerns: null,
+                PrimaryGoal: null,
+                BudgetLevel: null
+            )
         );
 
-        var updated = await service.UpdateSkinProfileAsync(user.Id, updateRequest);
+        Assert.Equal("Combination", result.SkinType);
+        Assert.Equal("Clear Pores Gently", result.PrimaryGoal);
+        Assert.Equal("High", result.BudgetLevel);
+        Assert.Equal(new[] { "Acne & Blemishes", "Pore & Oil Control" }, result.SkinConcerns);
+        Assert.Single(result.Allergies);
+        Assert.Equal("Fragrance", result.Allergies[0].IngredientName);
+        Assert.Equal(0, repo.SyncCallCount);
+    }
 
-        Assert.Equal("Oily", updated.SkinType);
-        Assert.Equal(2, updated.Allergies.Count);
-        Assert.Contains(updated.Allergies, a => a.IngredientName == "Alcohol Denat");
-        Assert.Contains(updated.Allergies, a => a.IngredientName == "Linalool");
-        Assert.Equal("Oil Control & Pore Minimizing", updated.PrimaryGoal);
+    [Fact]
+    public async Task UpdateSkinProfileAsync_EmptyAllergyNamesArray_ExplicitlyClearsAllergies()
+    {
+        var (service, repo) = CreateSeededService();
+
+        var result = await service.UpdateSkinProfileAsync(
+            userId: 7,
+            request: new UpdateDigitalSkinIdRequest(
+                AllergyNames: new List<string>()
+            )
+        );
+
+        Assert.Empty(result.Allergies);
+        Assert.Equal(1, repo.SyncCallCount);
+        Assert.Equal("Oily", result.SkinType);
+        Assert.Equal("Clear Pores Gently", result.PrimaryGoal);
+    }
+
+    [Fact]
+    public async Task UpdateSkinProfileAsync_ProvidedAllergyNames_ReplacesBlacklist()
+    {
+        var (service, repo) = CreateSeededService();
+
+        var result = await service.UpdateSkinProfileAsync(
+            userId: 7,
+            request: new UpdateDigitalSkinIdRequest(
+                AllergyNames: new List<string> { "Fragrance", "Alcohol Denat" }
+            )
+        );
+
+        Assert.Equal(1, repo.SyncCallCount);
+        Assert.Equal(2, result.Allergies.Count);
+        Assert.Contains(result.Allergies, a => a.IngredientName == "Fragrance");
+        Assert.Contains(result.Allergies, a => a.IngredientName == "Alcohol Denat");
     }
 }

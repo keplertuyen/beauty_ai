@@ -17,11 +17,11 @@ public record DigitalSkinIdDto(
 );
 
 public record UpdateDigitalSkinIdRequest(
-    string SkinType,
-    List<string> AllergyNames,
-    List<string> SkinConcerns,
-    string PrimaryGoal,
-    string BudgetLevel
+    string? SkinType = null,
+    List<string>? AllergyNames = null,
+    List<string>? SkinConcerns = null,
+    string? PrimaryGoal = null,
+    string? BudgetLevel = null
 );
 
 public record AddAllergyRequest(

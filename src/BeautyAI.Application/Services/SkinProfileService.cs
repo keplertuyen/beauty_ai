@@ -60,15 +60,13 @@ public class SkinProfileService : ISkinProfileService
         if (user == null)
             throw new KeyNotFoundException($"User with ID {userId} not found.");
 
-        if (!Enum.TryParse<SkinType>(request.SkinType, true, out var parsedSkinType))
-        {
-            parsedSkinType = SkinType.Combination;
-        }
+        SkinType parsedSkinType = SkinType.Combination;
+        var hasSkinType = !string.IsNullOrWhiteSpace(request.SkinType) &&
+                          Enum.TryParse<SkinType>(request.SkinType, true, out parsedSkinType);
 
-        if (!Enum.TryParse<BudgetLevel>(request.BudgetLevel, true, out var parsedBudget))
-        {
-            parsedBudget = BudgetLevel.Medium;
-        }
+        BudgetLevel parsedBudget = BudgetLevel.Medium;
+        var hasBudgetLevel = !string.IsNullOrWhiteSpace(request.BudgetLevel) &&
+                             Enum.TryParse<BudgetLevel>(request.BudgetLevel, true, out parsedBudget);
 
         var profile = await _skinProfileRepository.GetByUserIdAsync(userId, ct);
         if (profile == null)
@@ -79,21 +77,31 @@ public class SkinProfileService : ISkinProfileService
                 UserId = userId,
                 SkinType = parsedSkinType,
                 SkinConcerns = request.SkinConcerns ?? new List<string>(),
-                PrimaryGoal = request.PrimaryGoal?.Trim() ?? "Maintain Healthy Skin",
+                PrimaryGoal = !string.IsNullOrWhiteSpace(request.PrimaryGoal)
+                    ? request.PrimaryGoal.Trim()
+                    : "Maintain Healthy Skin",
                 BudgetLevel = parsedBudget
             };
             await _skinProfileRepository.CreateAsync(profile, ct);
         }
         else
         {
-            profile.SkinType = parsedSkinType;
-            profile.SkinConcerns = request.SkinConcerns ?? new List<string>();
-            profile.PrimaryGoal = request.PrimaryGoal?.Trim() ?? "Maintain Healthy Skin";
-            profile.BudgetLevel = parsedBudget;
+            if (hasSkinType)
+                profile.SkinType = parsedSkinType;
+
+            if (request.SkinConcerns != null)
+                profile.SkinConcerns = request.SkinConcerns;
+
+            if (!string.IsNullOrWhiteSpace(request.PrimaryGoal))
+                profile.PrimaryGoal = request.PrimaryGoal.Trim();
+
+            if (hasBudgetLevel)
+                profile.BudgetLevel = parsedBudget;
+
             await _skinProfileRepository.UpdateAsync(profile, ct);
         }
 
-        // Sync blacklist allergies
+        // Sync blacklist allergies only when explicitly provided (null = unchanged, [] = clear)
         if (request.AllergyNames != null)
         {
             await _skinProfileRepository.SyncAllergiesAsync(userId, request.AllergyNames, ct);
@@ -107,7 +115,7 @@ public class SkinProfileService : ISkinProfileService
             profile.SkinType.ToString(),
             updatedAllergies.Select(a => new AllergyItemDto(a.Id, a.IngredientName, a.Note)).ToList(),
             profile.SkinConcerns,
-            profile.PrimaryGoal,
+            profile.PrimaryGoal ?? "Maintain Healthy Skin",
             profile.BudgetLevel.ToString()
         );
     }

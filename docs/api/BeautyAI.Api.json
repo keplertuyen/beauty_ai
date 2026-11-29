@@ -3941,35 +3941,43 @@
         }
       },
       "UpdateDigitalSkinIdRequest": {
-        "required": [
-          "skinType",
-          "allergyNames",
-          "skinConcerns",
-          "primaryGoal",
-          "budgetLevel"
-        ],
         "type": "object",
         "properties": {
           "skinType": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "allergyNames": {
-            "type": "array",
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "type": "string"
             }
           },
           "skinConcerns": {
-            "type": "array",
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "type": "string"
             }
           },
           "primaryGoal": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "budgetLevel": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

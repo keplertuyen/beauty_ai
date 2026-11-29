@@ -1966,13 +1966,15 @@ export default function ProductDetail() {
       )}
 
       {/* ── MODAL: 30-SECOND DIGITAL SKIN ID SETUP ──────── */}
-      <SkinIdQuickModal
-        isOpen={skinIdModalOpen}
-        onClose={() => setSkinIdModalOpen(false)}
-        onSaved={() => {
-          fetchProductDetail(false);
-        }}
-      />
+      {skinIdModalOpen && (
+        <SkinIdQuickModal
+          isOpen={skinIdModalOpen}
+          onClose={() => setSkinIdModalOpen(false)}
+          onSaved={() => {
+            fetchProductDetail(false);
+          }}
+        />
+      )}
     </div>
   );
 }

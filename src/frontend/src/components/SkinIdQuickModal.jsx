@@ -1,8 +1,38 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, Sparkles, X, Plus, CheckCircle2, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { updateSkinProfile, getMe } from '../services/api';
 import { useApp } from '../context/AppContext';
+
+function normalizeStringList(items) {
+  return [...new Set((items || []).map((v) => String(v || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.toLowerCase().localeCompare(b.toLowerCase())
+  );
+}
+
+function listsEqualIgnoreCase(a, b) {
+  const normA = normalizeStringList(a).map((s) => s.toLowerCase());
+  const normB = normalizeStringList(b).map((s) => s.toLowerCase());
+  if (normA.length !== normB.length) return false;
+  return normA.every((val, idx) => val === normB[idx]);
+}
+
+function extractProfileState(user) {
+  const sp = user?.skinProfile || null;
+  const skinType = sp?.skinType || user?.skin_type || 'Combination';
+  const allergies = (sp?.allergies || [])
+    .map((a) => (typeof a === 'string' ? a : a?.ingredientName))
+    .filter(Boolean);
+  const hasSavedConcerns = Array.isArray(sp?.skinConcerns) && sp.skinConcerns.length > 0;
+  const concerns = hasSavedConcerns ? [...sp.skinConcerns] : ['Hydration & Barrier'];
+  const isExistingConfigured = Boolean(
+    sp &&
+      (hasSavedConcerns ||
+        allergies.length > 0 ||
+        (sp.primaryGoal && sp.primaryGoal !== 'Maintain Healthy Skin'))
+  );
+  return { skinType, allergies, concerns, hasSavedConcerns, isExistingConfigured };
+}
 
 const SKIN_TYPES = [
   { key: 'Combination', label: 'Combination', desc: 'Oily T-zone with normal or dry cheeks' },
@@ -37,20 +67,46 @@ const COMMON_CONCERNS = [
 export default function SkinIdQuickModal({ isOpen, onClose, onSaved }) {
   const { user, setUser } = useApp();
 
-  const existingProfile = user?.skinProfile || {};
-  const [skinType, setSkinType] = useState(existingProfile.skinType || user?.skin_type || 'Combination');
-  const [selectedAllergies, setSelectedAllergies] = useState(() =>
-    (existingProfile.allergies || []).map((a) => a.ingredientName || a)
-  );
+  const initial = extractProfileState(user);
+  const [skinType, setSkinType] = useState(initial.skinType);
+  const [selectedAllergies, setSelectedAllergies] = useState(initial.allergies);
   const [customAllergy, setCustomAllergy] = useState('');
-  const [selectedConcerns, setSelectedConcerns] = useState(() =>
-    existingProfile.skinConcerns?.length > 0 ? existingProfile.skinConcerns : ['Hydration & Barrier']
-  );
+  const [selectedConcerns, setSelectedConcerns] = useState(initial.concerns);
   const [saving, setSaving] = useState(false);
+
+  const initialSnapshotRef = useRef(initial);
+  const isDirtyRef = useRef(false);
+  const wasOpenRef = useRef(false);
+
+  // Sync modal state from user.skinProfile every time the modal opens,
+  // or when user.skinProfile finishes loading asynchronously before the user edits.
+  useEffect(() => {
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      isDirtyRef.current = false;
+      return;
+    }
+
+    const fresh = extractProfileState(user);
+    if (!wasOpenRef.current || !isDirtyRef.current) {
+      initialSnapshotRef.current = fresh;
+      setSkinType(fresh.skinType);
+      setSelectedAllergies(fresh.allergies);
+      setSelectedConcerns(fresh.concerns);
+      setCustomAllergy('');
+      wasOpenRef.current = true;
+    }
+  }, [isOpen, user?.skinProfile, user?.skin_type]);
 
   if (!isOpen) return null;
 
+  const handleSelectSkinType = (nextType) => {
+    isDirtyRef.current = true;
+    setSkinType(nextType);
+  };
+
   const toggleAllergy = (name) => {
+    isDirtyRef.current = true;
     setSelectedAllergies((prev) =>
       prev.some((a) => a.toLowerCase() === name.toLowerCase())
         ? prev.filter((a) => a.toLowerCase() !== name.toLowerCase())
@@ -61,6 +117,7 @@ export default function SkinIdQuickModal({ isOpen, onClose, onSaved }) {
   const handleAddCustomAllergy = () => {
     const clean = customAllergy.trim();
     if (!clean) return;
+    isDirtyRef.current = true;
     if (!selectedAllergies.some((a) => a.toLowerCase() === clean.toLowerCase())) {
       setSelectedAllergies((prev) => [...prev, clean]);
     }
@@ -68,6 +125,7 @@ export default function SkinIdQuickModal({ isOpen, onClose, onSaved }) {
   };
 
   const toggleConcern = (concern) => {
+    isDirtyRef.current = true;
     setSelectedConcerns((prev) =>
       prev.includes(concern) ? prev.filter((c) => c !== concern) : [...prev, concern]
     );
@@ -77,13 +135,36 @@ export default function SkinIdQuickModal({ isOpen, onClose, onSaved }) {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = {
-        skinType,
-        allergyNames: selectedAllergies,
-        skinConcerns: selectedConcerns.length > 0 ? selectedConcerns : ['Hydration & Barrier'],
-        primaryGoal: 'Personalized Formula Match',
-        budgetLevel: existingProfile.budgetLevel || 'Medium',
-      };
+      const snap = initialSnapshotRef.current;
+      const effectiveConcerns =
+        selectedConcerns.length > 0 ? selectedConcerns : ['Hydration & Barrier'];
+
+      // Send ONLY changed fields (never overwrite primaryGoal/budgetLevel or untouched allergies).
+      const payload = {};
+      if (
+        !snap.isExistingConfigured ||
+        skinType.toLowerCase() !== snap.skinType.toLowerCase()
+      ) {
+        payload.skinType = skinType;
+      }
+
+      if (!listsEqualIgnoreCase(selectedAllergies, snap.allergies)) {
+        payload.allergyNames = selectedAllergies;
+      }
+
+      if (
+        !snap.hasSavedConcerns ||
+        !listsEqualIgnoreCase(effectiveConcerns, snap.concerns)
+      ) {
+        payload.skinConcerns = effectiveConcerns;
+      }
+
+      if (Object.keys(payload).length === 0) {
+        toast.success('Your Skin ID is already up to date.');
+        onClose?.();
+        return;
+      }
+
       const res = await updateSkinProfile(payload);
       try {
         const meRes = await getMe();
@@ -196,7 +277,7 @@ export default function SkinIdQuickModal({ isOpen, onClose, onSaved }) {
                   <button
                     key={st.key}
                     type="button"
-                    onClick={() => setSkinType(st.key)}
+                    onClick={() => handleSelectSkinType(st.key)}
                     style={{
                       textAlign: 'left',
                       padding: '10px 12px',

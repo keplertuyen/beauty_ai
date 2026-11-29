@@ -383,7 +383,8 @@ export default function IngredientAnalyzer() {
   }, []);
 
   useEffect(() => {
-    if (!authLoading && user && !isUserSkinIdConfigured(user)) {
+    // Only auto-open after auth & profile have loaded and profile is genuinely unconfigured
+    if (!authLoading && user && user.skinProfile !== undefined && !isUserSkinIdConfigured(user)) {
       setSkinIdModalOpen(true);
     }
   }, [authLoading, user, isUserSkinIdConfigured]);
@@ -1233,15 +1234,17 @@ export default function IngredientAnalyzer() {
       </div>
 
       {/* ── MODAL: 30-SECOND DIGITAL SKIN ID SETUP ── */}
-      <SkinIdQuickModal
-        isOpen={skinIdModalOpen}
-        onClose={() => setSkinIdModalOpen(false)}
-        onSaved={() => {
-          if (results && inputText.trim()) {
-            runAnalysis(inputText);
-          }
-        }}
-      />
+      {skinIdModalOpen && (
+        <SkinIdQuickModal
+          isOpen={skinIdModalOpen}
+          onClose={() => setSkinIdModalOpen(false)}
+          onSaved={() => {
+            if (results && inputText.trim()) {
+              runAnalysis(inputText);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
