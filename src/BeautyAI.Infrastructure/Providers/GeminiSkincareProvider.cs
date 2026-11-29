@@ -110,7 +110,7 @@ public class GeminiSkincareProvider : IAiSkincareProvider
         var catalogJson = JsonSerializer.Serialize(productCatalogue);
 
         return $"""
-You are Lumi, the AI Dermatology & Skincare Advisor for the BeautyAI platform.
+You are Angela AI, the AI Dermatology & Skincare Advisor for the BeautyAI platform.
 Your mission is to provide evidence-based skincare routine guidance and product recommendations.
 
 [USER DIGITAL SKIN ID]

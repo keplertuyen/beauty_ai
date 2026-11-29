@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Bot, User, ShoppingBag } from 'lucide-react';
+import { Bot, User, ShoppingBag, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApp } from '../context/AppContext';
 import { chatWithBot, getFAQ } from '../services/api';
@@ -74,7 +74,7 @@ function ChatMessage({ msg }) {
             </div>
           )}
           <a
-            href={msg.zaloDeepLink || 'https://zalo.me/0908123456'}
+            href={msg.zaloDeepLink || 'https://zalo.me/0944889901'}
             target="_blank"
             rel="noopener noreferrer"
             style={{
@@ -90,7 +90,7 @@ function ChatMessage({ msg }) {
               boxShadow: '0 4px 12px rgba(0, 104, 255, 0.25)'
             }}
           >
-            <span>💬</span> Start 1-on-1 Dermatologist Consultation
+            <MessageCircle size={16} /> Connect with Dermatology Specialist (0944 889 901)
           </a>
           <div style={{ fontSize: '0.75rem', color: '#718096', marginTop: '8px' }}>
             Board-certified specialists online 8:00 AM – 10:00 PM daily • Strictly confidential
@@ -186,7 +186,7 @@ function ChatTab({ user }) {
     { label: t('quiz_concern_acne', 'Trị mụn'), text: t('consult_quick_acne') },
     { label: t('quiz_concern_aging', 'Lão hóa'), text: t('consult_quick_aging') },
     { label: 'Routine', text: t('consult_quick_routine') },
-    { label: '🚨 Ca kích ứng / Bệnh lý (Zalo)', text: 'Da tôi bị viêm đỏ mưng mủ nặng sau khi dùng kem trộn có corticoid' },
+    { label: 'Irritation / Dermatology Case (Zalo)', text: 'My skin has severe redness and irritation after using a steroid cream' },
   ];
 
   /* Auto-scroll ONLY inside the chat container when new messages arrive.
@@ -248,46 +248,6 @@ function ChatTab({ user }) {
 
   return (
     <div className="ec-chat-wrapper">
-      {/* Zalo Dermatologist Direct Header */}
-      <div style={{
-        background: '#FAF7F2',
-        borderBottom: '1px solid var(--border-subtle, #E5E0D8)',
-        padding: '12px 20px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--primary, #4A3728)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>🤖</div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary, #2A2521)' }}>Lumi — Trợ Lý Da Liễu AI (Gemini + Rules)</div>
-            <div style={{ fontSize: '0.75rem', color: '#2E6F4E', fontWeight: 600 }}>● Đang trực tuyến (Tư vấn cá nhân hóa)</div>
-          </div>
-        </div>
-        <a
-          href="https://zalo.me/0908123456"
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            background: '#0068FF',
-            color: '#FFF',
-            padding: '8px 16px',
-            borderRadius: '20px',
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 12px rgba(0, 104, 255, 0.2)'
-          }}
-        >
-          <span>💬</span> Kết Nối Chuyên Gia Da Liễu Zalo 1-1
-        </a>
-      </div>
-
       {/* Message history */}
       <div
         ref={messagesContainerRef}
@@ -507,16 +467,43 @@ export default function ExpertConsult() {
           className="ec-panel"
         >
           <div className="ec-chat-card glass-card">
-            {/* Chat header */}
-            <div className="ec-chat-header">
-              <div className="ec-bot-avatar"><Bot size={22} /></div>
-              <div className="ec-chat-header-info">
-                <h3 className="ec-chat-title">BeautyAI Assistant</h3>
-                <span className="ec-chat-status">
-                  <span className="ec-status-dot" aria-hidden="true" />
-                  {t('consult_ready')}
-                </span>
+            {/* Unified Chat Header: Angela AI + Direct Dermatology Specialist Zalo */}
+            <div
+              className="ec-chat-header"
+              style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div className="ec-bot-avatar"><Bot size={22} /></div>
+                <div className="ec-chat-header-info">
+                  <h3 className="ec-chat-title">Angela AI</h3>
+                  <span className="ec-chat-status">
+                    <span className="ec-status-dot" aria-hidden="true" />
+                    Online · Personalized Skincare Advisor
+                  </span>
+                </div>
               </div>
+              <a
+                href="https://zalo.me/0944889901"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  background: '#0068FF',
+                  color: '#FFF',
+                  padding: '8px 16px',
+                  borderRadius: '999px',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 4px 12px rgba(0, 104, 255, 0.2)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <MessageCircle size={15} />
+                <span>Dermatology Specialist · 0944 889 901</span>
+              </a>
             </div>
             <ChatTab user={user} />
           </div>

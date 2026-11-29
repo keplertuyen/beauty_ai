@@ -426,7 +426,7 @@ export const translations = {
     'cat_Men': 'Men',
 
     // Expert Consult & Chatbot
-    consult_welcome: 'Hello! I am your BeautyAI Assistant 💄\n\nI can help you with:\n- **Skin type analysis** and product matching\n- **Daily skincare routine** consultation\n- **Acne, anti-aging** and other skincare concerns\n- **Ingredient list analysis**\n\nWhat would you like to consult about today?',
+    consult_welcome: 'Hello! I am Angela AI, your personalized skincare advisor.\n\nI can help you with:\n- **Skin type analysis** and product matching\n- **Daily skincare routine** consultation\n- **Acne, anti-aging** and other skincare concerns\n- **Ingredient list analysis**\n\nWhat would you like to consult about today?',
     consult_quick_oily: 'I have oily skin, please suggest matched products',
     consult_quick_dry: 'I have dry skin, suggest a hydrating routine',
     consult_quick_acne: 'How can I treat acne?',

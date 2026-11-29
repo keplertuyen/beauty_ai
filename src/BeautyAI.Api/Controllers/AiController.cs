@@ -50,7 +50,7 @@ public class AiController : ControllerBase
                 Reply: "Your question involves a medical or clinical dermatology concern that falls outside cosmetic skincare guidance. BeautyAI Assistant is not a doctor and cannot diagnose conditions or recommend products for active medical symptoms. Please consult a board-certified dermatologist or connect with our specialist via Zalo for safe guidance.",
                 RecommendedProducts: new List<ProductSummaryDto>(),
                 IsPathology: true,
-                ZaloDeepLink: "https://zalo.me/0908123456",
+                ZaloDeepLink: "https://zalo.me/0944889901",
                 SuggestedAction: "Stop applying new active skincare products and seek in-person evaluation from a licensed dermatologist."
             ));
         }
