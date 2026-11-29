@@ -15,10 +15,10 @@ status: in-progress
 - [x] Commit Đợt A in `change/change-analyzer-safety-ux` worktree.
 
 ## Đợt B — Unified Verdict Engine (Wait for release ProductService cache commit)
-- [ ] Write failing reproduction test (product 41 + `"Fragrance"` blacklist) and document root cause for literal `fragrance/parfum`.
-- [ ] Extract shared core verdict evaluator used by catalog/similar/PDP/Analyzer (without running full `AnalyzeFormula` per catalog item).
-- [ ] Add parity test: `GET /products/{id}` verdict == `POST /tools/analyze-inci` verdict for same `(product, user)`.
-- [ ] Remove frontend verdict override in `normalizeAnalysisResults`, remove `'Sensitive'` fallback (`IngredientAnalyzer.jsx:391`), add short verdict disclaimer.
+- [x] Write failing reproduction test (product 41 + `"Fragrance"` blacklist) and document root cause for literal `fragrance/parfum`.
+- [x] Extract shared core verdict evaluator used by catalog/similar/PDP/Analyzer (without running full `AnalyzeFormula` per catalog item).
+- [x] Add parity test: `GET /products/{id}` verdict == `POST /tools/analyze-inci` verdict for same `(product, user)`.
+- [x] Remove frontend verdict override in `normalizeAnalysisResults`, remove `'Sensitive'` fallback (`IngredientAnalyzer.jsx:391`), add short verdict disclaimer.
 
 ## Đợt C — Flow, Content, UI & Footer
 - [ ] Support `?product_id=` + auto-run when Skin ID is configured + `← Back to product` link; switch PDP button icon to `ArrowRight`.

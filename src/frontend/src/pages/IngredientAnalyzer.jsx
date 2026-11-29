@@ -181,12 +181,10 @@ function cleanExplanation(explanation, commonName) {
   return explanation;
 }
 
-// Ensures frontend & backend verdict logic stay 100% consistent for Sensitive skin & potent actives
-function normalizeAnalysisResults(rawResults, userSkinType, urlTargetSkins, detectedArea) {
+// Formats display fields and area guidance without overriding backend-computed verdicts
+function normalizeAnalysisResults(rawResults, detectedArea) {
   if (!rawResults) return null;
   const data = { ...rawResults };
-  const skinType = data.user_skin_type || userSkinType || '';
-  const isSensitive = skinType.toLowerCase().includes('sensitive');
   const rawTokens = (data.raw_inci_list || []).map((t) => t.toLowerCase());
   const area = detectedArea || data.target_area || 'face';
 
@@ -197,7 +195,7 @@ function normalizeAnalysisResults(rawResults, userSkinType, urlTargetSkins, dete
     explanation: cleanExplanation(item.explanation, item.common_name || item.inci_name),
   }));
 
-  // Detect potent exfoliating acids / retinoids / citrus extracts
+  // Detect potent exfoliating acids / retinoids / citrus extracts for display guidance
   const potentWatched = [];
   let hasFragranceOrAlcohol = Boolean(data.fragrance_disclosure);
   rawTokens.forEach((tok) => {
@@ -216,44 +214,7 @@ function normalizeAnalysisResults(rawResults, userSkinType, urlTargetSkins, dete
   const uniquePotent = [...new Set(potentWatched)];
   data._watchIngredients = uniquePotent;
   data._areaGuidance = inferAreaSuitability(rawTokens, area, uniquePotent, hasFragranceOrAlcohol);
-
-  const cautions = [...(data.cautions || [])];
-
-  // If user has Sensitive skin and formula has potent acids/extracts, enforce MatchWithNotes
-  if (isSensitive && uniquePotent.length > 0 && data.verdict === 'GoodMatch') {
-    data.verdict = 'MatchWithNotes';
-    data.verdict_label = 'Match with Notes (Use with Caution)';
-    data.verdict_reason = `Zero personal allergy conflicts, but contains active exfoliating or brightening ingredients (${uniquePotent.slice(0, 3).join(', ')}) that may tingle on Sensitive Skin — patch-test first and introduce gradually.`;
-
-    const hasSensitiveCaution = cautions.some((c) => c.type === 'sensitive-note');
-    if (!hasSensitiveCaution) {
-      cautions.unshift({
-        type: 'sensitive-note',
-        title: 'Potent Actives on Sensitive Skin',
-        caution: `Contains ${uniquePotent.join(', ')}. Start 1–2 times per week, avoid applying on compromised skin, and wear SPF 30+ every morning.`,
-        ingredients_involved: uniquePotent,
-      });
-    }
-  }
-
-  // Also check if product's target skin types from Product Detail page exclude the user's skin type
-  if (
-    data.verdict === 'GoodMatch' &&
-    skinType &&
-    Array.isArray(urlTargetSkins) &&
-    urlTargetSkins.length > 0
-  ) {
-    const matchesTarget = urlTargetSkins.some(
-      (s) => s.toLowerCase() === skinType.toLowerCase() || s.toLowerCase() === 'all'
-    );
-    if (!matchesTarget) {
-      data.verdict = 'MatchWithNotes';
-      data.verdict_label = 'Match with Notes';
-      data.verdict_reason = `Safe for your allergy list, though primarily formulated for ${urlTargetSkins.join(' / ')} skin — adjust frequency for your ${skinType} skin.`;
-    }
-  }
-
-  data.cautions = cautions;
+  data.cautions = [...(data.cautions || [])];
   return data;
 }
 
@@ -389,7 +350,7 @@ export default function IngredientAnalyzer() {
     }
   }, [authLoading, user, isUserSkinIdConfigured]);
 
-  const userSkinTypeLabel = user?.skinProfile?.skinType || user?.skin_type || 'Sensitive';
+  const userSkinTypeLabel = user?.skinProfile?.skinType || user?.skin_type || 'Skin type not set';
 
   const runAnalysis = useCallback(
     async (textToAnalyze) => {
@@ -415,12 +376,7 @@ export default function IngredientAnalyzer() {
           product_name: urlProductName || sourceProduct || undefined,
           target_skin_types: urlTargetSkinTypes.length > 0 ? urlTargetSkinTypes : undefined,
         });
-        const normalized = normalizeAnalysisResults(
-          res.data,
-          userSkinTypeLabel,
-          urlTargetSkinTypes,
-          detectedArea
-        );
+        const normalized = normalizeAnalysisResults(res.data, detectedArea);
         setResults(normalized);
         setIsInputExpanded(false);
         if (res.data?.requires_skin_id) {
@@ -940,6 +896,18 @@ export default function IngredientAnalyzer() {
                             : 'Gentle Formula: 0 Irritant Notes'}
                         </span>
                       </div>
+
+                      <p
+                        className="ia-verdict-disclaimer"
+                        style={{
+                          margin: '12px 0 0',
+                          fontSize: '0.78rem',
+                          color: '#6B5E55',
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        Informational formula check based on declared INCI ingredients and your Skin ID — not medical or dermatological advice. Patch-test new products before full use.
+                      </p>
                     </div>
 
                     {/* ── BLOCK 2: TWO-COLUMN COMPARISON (UNIFIED WITH SKIN TYPE GUIDE) ── */}

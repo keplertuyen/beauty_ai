@@ -82,28 +82,23 @@ public static class CosmeticKnowledgeBase
         "evernia prunastri", "evernia furfuracea", "oakmoss", "treemoss"
     };
 
+    // BR-SKIN-08: Unified Fragrance blacklist synonyms (direct fragrance + EU-26 fragrance allergens,
+    // intentionally excluding Benzyl Alcohol because it is widely used as a preservative in fragrance-free formulas).
+    private static readonly string[] FragranceAllergenSynonyms =
+    {
+        "parfum", "fragrance", "aroma",
+        "limonene", "linalool", "citronellol", "geraniol", "citral", "eugenol",
+        "coumarin", "farnesol", "benzyl salicylate", "benzyl benzoate", "benzyl cinnamate",
+        "cinnamal", "cinnamyl alcohol", "isoeugenol", "alpha-isomethyl ionone",
+        "hexyl cinnamal", "hydroxycitronellal", "amyl cinnamal", "amylcinnamyl alcohol",
+        "anise alcohol", "methyl 2-octynoate", "evernia prunastri", "evernia furfuracea"
+    };
+
     private static readonly Dictionary<string, string[]> AllergenSynonyms = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["fragrance"] = new[]
-        {
-            "parfum", "fragrance", "aroma", "limonene", "linalool", "citronellol",
-            "geraniol", "citral", "eugenol", "coumarin", "farnesol", "benzyl salicylate",
-            "benzyl benzoate", "cinnamal", "isoeugenol", "alpha-isomethyl ionone",
-            "hexyl cinnamal", "hydroxycitronellal", "amyl cinnamal", "cinnamyl alcohol"
-        },
-        ["parfum"] = new[]
-        {
-            "parfum", "fragrance", "aroma", "limonene", "linalool", "citronellol",
-            "geraniol", "citral", "eugenol", "coumarin", "farnesol", "benzyl salicylate",
-            "benzyl benzoate", "cinnamal", "isoeugenol", "alpha-isomethyl ionone",
-            "hexyl cinnamal", "hydroxycitronellal"
-        },
-        ["fragrance / parfum"] = new[]
-        {
-            "parfum", "fragrance", "aroma", "limonene", "linalool", "citronellol",
-            "geraniol", "citral", "eugenol", "coumarin", "farnesol", "benzyl salicylate",
-            "hexyl cinnamal", "hydroxycitronellal"
-        },
+        ["fragrance"] = FragranceAllergenSynonyms,
+        ["parfum"] = FragranceAllergenSynonyms,
+        ["fragrance / parfum"] = FragranceAllergenSynonyms,
         ["alcohol"] = new[] { "alcohol denat", "sd alcohol", "denatured alcohol", "isopropyl alcohol" },
         ["alcohol denat"] = new[] { "alcohol denat", "sd alcohol", "denatured alcohol", "alcohol denat." },
         ["drying alcohol"] = new[] { "alcohol denat", "sd alcohol", "denatured alcohol", "isopropyl alcohol" },
@@ -366,6 +361,220 @@ public static class CosmeticKnowledgeBase
         }
 
         return "face";
+    }
+
+    /// <summary>
+    /// Single canonical check determining whether a user has configured their Skin ID
+    /// beyond the auto-created blank placeholder.
+    /// </summary>
+    public static bool IsSkinProfileConfigured(SkinProfile? skinProfile, IEnumerable<string>? userAllergies)
+    {
+        if (skinProfile == null)
+            return false;
+
+        var hasConcerns = skinProfile.SkinConcerns != null && skinProfile.SkinConcerns.Count > 0;
+        var hasAllergies = userAllergies != null && userAllergies.Any(a => !string.IsNullOrWhiteSpace(a));
+        var hasCustomGoal = !string.IsNullOrWhiteSpace(skinProfile.PrimaryGoal) &&
+                            !string.Equals(skinProfile.PrimaryGoal, "Maintain Healthy Skin", StringComparison.OrdinalIgnoreCase);
+
+        return hasConcerns || hasAllergies || hasCustomGoal;
+    }
+
+    /// <summary>
+    /// Lightweight shared core suitability evaluator used by Catalog, Similar, PDP, and Analyzer.
+    /// Does NOT allocate KeyIngredients or FunctionalGroups, keeping list views fast while
+    /// guaranteeing 100% verdict parity with AnalyzeFormula.
+    /// </summary>
+    public static SuitabilityVerdictResult EvaluateSuitabilityCore(
+        string? rawIngredientsText,
+        IEnumerable<string>? structuredInciNames,
+        string? department,
+        string? categoryName,
+        string? explicitTargetArea,
+        SkinProfile? skinProfile,
+        IEnumerable<string>? allergyBlacklist,
+        string[]? targetSkinTypes = null)
+    {
+        var effectiveDept = department ?? "Skincare";
+        var targetArea = !string.IsNullOrWhiteSpace(explicitTargetArea)
+            ? explicitTargetArea.Trim().ToLowerInvariant()
+            : ResolveTargetArea(effectiveDept, categoryName);
+
+        // 1. Group A: Non-cosmetic Tools & Accessories
+        if (string.Equals(effectiveDept, "Tools & Brushes", StringComparison.OrdinalIgnoreCase) ||
+            targetArea == "non-cosmetic")
+        {
+            return new SuitabilityVerdictResult(
+                Verdict: "AccessoryTool",
+                VerdictLabel: "Accessory / Tool",
+                HasAllergyWarning: false,
+                MatchedAllergen: null,
+                MatchReason: "Physical beauty tool or accessory — contains no chemical cosmetic ingredients.",
+                HasIngredients: false,
+                IsNonCosmeticTool: true
+            );
+        }
+
+        // 2. Group B: Cosmetic product missing manufacturer INCI list
+        var rawInci = (rawIngredientsText ?? "").Trim();
+        var structuredList = structuredInciNames?
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .ToList() ?? new List<string>();
+        var hasStructured = structuredList.Count > 0;
+        var hasRaw = !string.IsNullOrWhiteSpace(rawInci) &&
+                     !string.Equals(rawInci, "No ingredients listed", StringComparison.OrdinalIgnoreCase) &&
+                     rawInci.Length >= 3;
+
+        if (!hasRaw && !hasStructured)
+        {
+            return new SuitabilityVerdictResult(
+                Verdict: "InsufficientData",
+                VerdictLabel: "Insufficient INCI Data",
+                HasAllergyWarning: false,
+                MatchedAllergen: null,
+                MatchReason: "Manufacturer has not provided a detailed INCI list for this product — unable to cross-check against your allergy profile.",
+                HasIngredients: false,
+                IsNonCosmeticTool: false
+            );
+        }
+
+        var effectiveRaw = hasRaw ? rawInci : string.Join(", ", structuredList);
+        var (mainTokens, mayContainTokens) = SplitInciWithMayContain(effectiveRaw);
+        var allTokens = mainTokens.Concat(mayContainTokens).ToList();
+
+        // 3. Zero-Allergy Check across structured ingredients, main INCI tokens, AND May Contain tokens
+        var allergyMatches = new List<string>();
+        if (allergyBlacklist != null)
+        {
+            foreach (var token in structuredList.Concat(allTokens))
+            {
+                var match = MatchAllergenInToken(token, allergyBlacklist);
+                if (match != null && !allergyMatches.Contains(match, StringComparer.OrdinalIgnoreCase))
+                {
+                    allergyMatches.Add(match);
+                }
+            }
+        }
+
+        if (allergyMatches.Count > 0)
+        {
+            return new SuitabilityVerdictResult(
+                Verdict: "AllergyConflict",
+                VerdictLabel: "Not Suitable — Allergy Alert",
+                HasAllergyWarning: true,
+                MatchedAllergen: allergyMatches[0],
+                MatchReason: $"Contains {string.Join(", ", allergyMatches)}, which matches your personal Allergy Blacklist.",
+                HasIngredients: true,
+                IsNonCosmeticTool: false
+            );
+        }
+
+        // 4. Check whether user has configured Skin ID beyond blank placeholder
+        if (!IsSkinProfileConfigured(skinProfile, allergyBlacklist))
+        {
+            return new SuitabilityVerdictResult(
+                Verdict: "RequiresSkinId",
+                VerdictLabel: "Complete Skin ID to Check",
+                HasAllergyWarning: false,
+                MatchedAllergen: null,
+                MatchReason: "Set up your 30-second Digital Skin ID (Skin Type & Allergy Blacklist) to see your personalized formula verdict.",
+                HasIngredients: true,
+                IsNonCosmeticTool: false
+            );
+        }
+
+        // 5. Evaluate Sensitive / Dry skin profile notes using the same LookupIngredient classification as AnalyzeFormula
+        var userSkin = skinProfile!.SkinType.ToString();
+        var isSensitive = string.Equals(userSkin, "Sensitive", StringComparison.OrdinalIgnoreCase);
+        var isDry = string.Equals(userSkin, "Dry", StringComparison.OrdinalIgnoreCase);
+        var isFragranceDept = string.Equals(effectiveDept, "Fragrance", StringComparison.OrdinalIgnoreCase) || targetArea == "fragrance";
+
+        bool hasProfileNote = false;
+        string? profileNoteSummary = null;
+
+        if (!isFragranceDept && (isSensitive || isDry || targetArea == "eye"))
+        {
+            var syntheticOrEuScents = new List<string>();
+            var sensoryOils = new List<string>();
+            var dryingAlcohols = new List<string>();
+            var potentActives = new List<string>();
+
+            foreach (var token in mainTokens)
+            {
+                var entry = LookupIngredient(token, null, effectiveDept, categoryName);
+
+                if (entry.ScentTier == "SyntheticOrEuAllergen" &&
+                    !syntheticOrEuScents.Contains(token, StringComparer.OrdinalIgnoreCase))
+                {
+                    syntheticOrEuScents.Add(token);
+                }
+                else if (entry.ScentTier == "SensoryEssentialOil" &&
+                         !sensoryOils.Contains(token, StringComparer.OrdinalIgnoreCase))
+                {
+                    sensoryOils.Add(token);
+                }
+
+                if ((token.Contains("alcohol denat", StringComparison.OrdinalIgnoreCase) ||
+                     token.Contains("sd alcohol", StringComparison.OrdinalIgnoreCase) ||
+                     token.Contains("isopropyl alcohol", StringComparison.OrdinalIgnoreCase)) &&
+                    !FattyAlcohols.Any(fa => token.Contains(fa, StringComparison.OrdinalIgnoreCase)))
+                {
+                    dryingAlcohols.Add(token);
+                }
+
+                if (targetArea == "face" &&
+                    (entry.RoleBucket == "Exfoliant" ||
+                     token.Contains("retinol", StringComparison.OrdinalIgnoreCase) ||
+                     token.Contains("retinal", StringComparison.OrdinalIgnoreCase) ||
+                     token.Contains("benzoyl peroxide", StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (!potentActives.Contains(entry.CommonName, StringComparer.OrdinalIgnoreCase))
+                        potentActives.Add(entry.CommonName);
+                }
+            }
+
+            if (syntheticOrEuScents.Count > 0 && (isSensitive || targetArea == "eye"))
+            {
+                hasProfileNote = true;
+                profileNoteSummary = $"Contains fragrance components ({string.Join(", ", syntheticOrEuScents.Take(3))}) — patch-test if your skin is reactive.";
+            }
+            else if (sensoryOils.Count > 0 && isSensitive)
+            {
+                hasProfileNote = true;
+                profileNoteSummary = $"Contains botanical essential oils ({string.Join(", ", sensoryOils.Take(2))}).";
+            }
+            else if (dryingAlcohols.Count > 0 && (isDry || isSensitive))
+            {
+                hasProfileNote = true;
+                profileNoteSummary = "Contains quick-drying Alcohol Denat. — pair with a rich moisturizer on dry/sensitive skin.";
+            }
+            else if (potentActives.Count > 0 && isSensitive && targetArea == "face")
+            {
+                hasProfileNote = true;
+                profileNoteSummary = $"Contains active exfoliating/renewal ingredients ({string.Join(", ", potentActives.Take(3))}) — introduce slowly and patch-test on Sensitive skin.";
+            }
+        }
+
+        var (verdict, verdictLabel, verdictReason) = ComputeVerdict(
+            allergyMatches,
+            skinProfile,
+            targetSkinTypes,
+            hasProfileNote,
+            profileNoteSummary,
+            effectiveDept,
+            targetArea
+        );
+
+        return new SuitabilityVerdictResult(
+            Verdict: verdict,
+            VerdictLabel: verdictLabel,
+            HasAllergyWarning: false,
+            MatchedAllergen: null,
+            MatchReason: verdictReason,
+            HasIngredients: true,
+            IsNonCosmeticTool: false
+        );
     }
 
     /// <summary>
@@ -1083,11 +1292,12 @@ public static class CosmeticKnowledgeBase
             }
         }
 
-        // 5. Potent Resurfacing Actives (AHA / BHA / Retinoids) on Face
+        // 5. Potent Resurfacing Actives (AHA / BHA / Retinoids / Benzoyl Peroxide) on Face
         var potentActives = items
             .Where(x => x.Entry.RoleBucket == "Exfoliant" ||
                         x.Token.Contains("retinol", StringComparison.OrdinalIgnoreCase) ||
-                        x.Token.Contains("retinal", StringComparison.OrdinalIgnoreCase))
+                        x.Token.Contains("retinal", StringComparison.OrdinalIgnoreCase) ||
+                        x.Token.Contains("benzoyl peroxide", StringComparison.OrdinalIgnoreCase))
             .Select(x => x.Entry.CommonName)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();

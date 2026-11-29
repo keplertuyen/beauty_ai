@@ -37,16 +37,7 @@ public class ToolsService : IToolsService
             var allergies = await _skinProfileRepository.GetAllergiesByUserIdAsync(currentUserId.Value, cancellationToken);
             allergyNames = allergies.Select(a => a.IngredientName).ToList();
 
-            // Check whether user has completed their Skin ID beyond the auto-created blank placeholder
-            if (skinProfile != null)
-            {
-                var hasConcerns = skinProfile.SkinConcerns != null && skinProfile.SkinConcerns.Count > 0;
-                var hasAllergies = allergyNames.Count > 0;
-                var hasCustomGoal = !string.IsNullOrWhiteSpace(skinProfile.PrimaryGoal) &&
-                                    !string.Equals(skinProfile.PrimaryGoal, "Maintain Healthy Skin", StringComparison.OrdinalIgnoreCase);
-
-                requiresSkinId = !(hasConcerns || hasAllergies || hasCustomGoal);
-            }
+            requiresSkinId = !CosmeticKnowledgeBase.IsSkinProfileConfigured(skinProfile, allergyNames);
         }
 
         // Allow request skin_type override if user explicitly changed the dropdown in Analyzer
