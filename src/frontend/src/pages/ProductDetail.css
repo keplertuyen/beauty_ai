@@ -1617,7 +1617,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 6px;
 }
 
@@ -1630,6 +1631,8 @@
   border-radius: 999px;
   background: #F4ECE4;
   color: #7C4D2B;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pd-key-featured-tag {
@@ -1639,6 +1642,8 @@
   border-radius: 999px;
   background: #EEF5F1;
   color: #2D5A43;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pd-key-name {
@@ -1674,7 +1679,7 @@
 .pd-group-card-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   margin-bottom: 4px;
 }

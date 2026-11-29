@@ -198,7 +198,7 @@ export const translations = {
     quiz_error_title: 'Oops! Something went wrong',
 
     // Ingredient Analyzer
-    ia_title: '🔬 Cosmetic Ingredient Analyzer',
+    ia_title: 'Cosmetic Ingredient Analyzer',
     ia_subtitle: 'Enter the ingredient list (INCI) from product packaging — AI will analyze safety, benefits, and skin compatibility immediately.',
     ia_placeholder: 'Example: Water, Glycerin, Niacinamide, Salicylic Acid, Phenoxyethanol...',
     ia_placeholder_textarea: 'Paste the list of ingredients here (separated by commas)... Aqua, Glycerin, Niacinamide, Hyaluronic Acid...',

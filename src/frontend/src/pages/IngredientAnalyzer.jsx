@@ -10,14 +10,16 @@ import {
   ShieldAlert,
   ShieldCheck,
   Loader2,
-  RotateCcw,
+  Trash2,
   Copy,
   Sparkles,
   ArrowRight,
+  ArrowLeft,
+  Layers,
   UserCheck,
   Edit3,
 } from 'lucide-react';
-import { analyzeIngredients, getSkintypeGuide } from '../services/api';
+import { analyzeIngredients, getProduct, getSkintypeGuide } from '../services/api';
 import { useSearchParams, useLocation, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useApp } from '../context/AppContext';
@@ -75,7 +77,7 @@ function detectTargetAreaFromFormula(rawText, department, category, explicitArea
   return 'face';
 }
 
-function inferAreaSuitability(rawTokens, detectedArea, potentActives, hasFragranceOrAlcohol) {
+function inferAreaSuitability(rawTokens, detectedArea, potentActives, hasFragrance, hasDryingAlcohol) {
   const joined = rawTokens.join(' ');
 
   if (detectedArea === 'hair') {
@@ -133,10 +135,16 @@ function inferAreaSuitability(rawTokens, detectedArea, potentActives, hasFragran
     };
   }
 
-  if (hasFragranceOrAlcohol) {
+  if (hasFragrance || hasDryingAlcohol) {
+    const reasonText =
+      hasFragrance && hasDryingAlcohol
+        ? 'fragrance and drying alcohol content'
+        : hasFragrance
+        ? 'fragrance content'
+        : 'drying alcohol content';
     return {
       recommendedFor: 'Face & neck',
-      notSuitableFor: 'Avoid applying too close to the eye contour, lips, or actively irritated skin due to fragrance or alcohol content.',
+      notSuitableFor: `Avoid applying too close to the eye contour, lips, or actively irritated skin due to ${reasonText}.`,
     };
   }
 
@@ -146,19 +154,35 @@ function inferAreaSuitability(rawTokens, detectedArea, potentActives, hasFragran
   };
 }
 
+const EU26_FRAGRANCE_ALLERGENS = new Set([
+  'limonene', 'linalool', 'citronellol', 'geraniol', 'citral', 'eugenol',
+  'coumarin', 'farnesol', 'benzyl salicylate', 'benzyl benzoate', 'benzyl cinnamate',
+  'cinnamal', 'cinnamyl alcohol', 'isoeugenol', 'alpha-isomethyl ionone',
+  'hexyl cinnamal', 'hydroxycitronellal', 'amyl cinnamal', 'amylcinnamyl alcohol',
+  'anise alcohol', 'methyl 2-octynoate', 'evernia prunastri', 'evernia furfuracea',
+]);
+
+function describeAllergenMatch(matchedToken, userAllergyList) {
+  const lower = (matchedToken || '').toLowerCase();
+  const hasFragranceInBlacklist = (userAllergyList || []).some((a) =>
+    ['fragrance', 'parfum', 'fragrance / parfum'].includes(String(a || '').trim().toLowerCase())
+  );
+  if (hasFragranceInBlacklist && !lower.includes('fragrance') && !lower.includes('parfum')) {
+    const isEu26 = Array.from(EU26_FRAGRANCE_ALLERGENS).some((eu) => lower.includes(eu));
+    if (isEu26) {
+      return `${matchedToken} — EU-recognised fragrance allergen (matched via "Fragrance")`;
+    }
+  }
+  return matchedToken;
+}
+
 function toFriendlyName(rawName) {
   if (!rawName) return '';
-  const match = rawName.match(/^.*?\(([^)]+)\)\s*(.*)$/);
-  if (match && !rawName.toLowerCase().startsWith('aqua')) {
-    const eng = match[1].trim();
-    const rest = match[2].trim();
-    const combined = rest ? `${eng} ${rest}` : eng;
-    return combined.replace(/\b\w/g, (c) => c.toUpperCase());
+  // Preserve curated common names that already include parenthetical aliases like "Niacinamide (Vitamin B3)"
+  if (rawName !== rawName.toLowerCase()) {
+    return rawName;
   }
-  if (rawName === rawName.toLowerCase()) {
-    return rawName.replace(/\b\w/g, (c) => c.toUpperCase());
-  }
-  return rawName;
+  return rawName.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function cleanExplanation(explanation, commonName) {
@@ -197,7 +221,8 @@ function normalizeAnalysisResults(rawResults, detectedArea) {
 
   // Detect potent exfoliating acids / retinoids / citrus extracts for display guidance
   const potentWatched = [];
-  let hasFragranceOrAlcohol = Boolean(data.fragrance_disclosure);
+  let hasFragrance = Boolean(data.fragrance_disclosure);
+  let hasDryingAlcohol = false;
   rawTokens.forEach((tok) => {
     if (tok.includes('glycolic acid')) potentWatched.push('Glycolic Acid (AHA)');
     else if (tok.includes('lactic acid')) potentWatched.push('Lactic Acid (AHA)');
@@ -207,13 +232,16 @@ function normalizeAnalysisResults(rawResults, detectedArea) {
     else if (tok.includes('citrus limon') || tok.includes('lemon')) potentWatched.push('Lemon Fruit Extract');
     else if (tok.includes('citrus aurantium') || tok.includes('orange')) potentWatched.push('Orange Fruit Extract');
 
-    if (tok.includes('parfum') || tok.includes('fragrance') || tok.includes('alcohol denat')) {
-      hasFragranceOrAlcohol = true;
+    if (tok.includes('parfum') || tok.includes('fragrance')) {
+      hasFragrance = true;
+    }
+    if (tok.includes('alcohol denat') || tok.includes('sd alcohol') || tok.includes('isopropyl alcohol')) {
+      hasDryingAlcohol = true;
     }
   });
   const uniquePotent = [...new Set(potentWatched)];
   data._watchIngredients = uniquePotent;
-  data._areaGuidance = inferAreaSuitability(rawTokens, area, uniquePotent, hasFragranceOrAlcohol);
+  data._areaGuidance = inferAreaSuitability(rawTokens, area, uniquePotent, hasFragrance, hasDryingAlcohol);
   data.cautions = [...(data.cautions || [])];
   return data;
 }
@@ -306,6 +334,7 @@ export default function IngredientAnalyzer() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
 
+  const urlProductId = searchParams.get('product_id') || location.state?.product_id || '';
   const urlIngredients = searchParams.get('ingredients') || location.state?.ingredients || '';
   const urlProductName = searchParams.get('product_name') || location.state?.product_name || '';
   const urlBrandName = searchParams.get('brand_name') || location.state?.brand_name || '';
@@ -326,12 +355,20 @@ export default function IngredientAnalyzer() {
   const [results, setResults] = useState(null);
   const [activeTab, setActiveTab] = useState('analysis');
   const [sourceProduct, setSourceProduct] = useState(initialProductName);
+  const [loadedMeta, setLoadedMeta] = useState({
+    productName: urlProductName,
+    department: urlDepartment,
+    category: urlCategory,
+    targetArea: urlTargetArea,
+    targetSkinTypes: urlTargetSkinTypes,
+  });
   const [showFullInci, setShowFullInci] = useState(false);
   const [isInputExpanded, setIsInputExpanded] = useState(true);
   const [skinIdModalOpen, setSkinIdModalOpen] = useState(false);
 
   const textareaRef = useRef(null);
   const resultsRef = useRef(null);
+  const autoAnalyzedKeyRef = useRef('');
 
   const isUserSkinIdConfigured = useCallback((u) => {
     if (!u) return false;
@@ -353,17 +390,18 @@ export default function IngredientAnalyzer() {
   const userSkinTypeLabel = user?.skinProfile?.skinType || user?.skin_type || 'Skin type not set';
 
   const runAnalysis = useCallback(
-    async (textToAnalyze) => {
+    async (textToAnalyze, metaOverride = null) => {
       const clean = (textToAnalyze ?? inputText).trim();
       if (!clean) {
         toast.error('Please enter or paste an INCI ingredient list to analyze.');
         return;
       }
+      const meta = metaOverride || loadedMeta;
       const detectedArea = detectTargetAreaFromFormula(
         clean,
-        urlDepartment,
-        urlCategory,
-        urlTargetArea
+        meta.department,
+        meta.category,
+        meta.targetArea
       );
       setLoading(true);
       setShowFullInci(false);
@@ -371,10 +409,10 @@ export default function IngredientAnalyzer() {
         const res = await analyzeIngredients({
           ingredients_text: clean,
           target_area: detectedArea,
-          department: urlDepartment || undefined,
-          category: urlCategory || undefined,
-          product_name: urlProductName || sourceProduct || undefined,
-          target_skin_types: urlTargetSkinTypes.length > 0 ? urlTargetSkinTypes : undefined,
+          department: meta.department || undefined,
+          category: meta.category || undefined,
+          product_name: meta.productName || sourceProduct || undefined,
+          target_skin_types: meta.targetSkinTypes?.length > 0 ? meta.targetSkinTypes : undefined,
         });
         const normalized = normalizeAnalysisResults(res.data, detectedArea);
         setResults(normalized);
@@ -392,13 +430,54 @@ export default function IngredientAnalyzer() {
         setLoading(false);
       }
     },
-    [inputText, urlDepartment, urlCategory, urlTargetArea, urlProductName, sourceProduct, userSkinTypeLabel, urlTargetSkinTypes]
+    [inputText, loadedMeta, sourceProduct]
   );
 
-  // Sync URL params when navigated from ProductDetail "Deep Formula Analysis"
-  // Pre-fills the ingredient table only; analysis runs when the user clicks "Analyze for My Skin"
+  // Load product formula via ?product_id= (clean URL) or legacy ?ingredients= fallback,
+  // and auto-run analysis once user's Skin ID is ready.
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    let cancelled = false;
+
+    if (urlProductId) {
+      getProduct(urlProductId)
+        .then((res) => {
+          if (cancelled || !res.data) return;
+          const p = res.data;
+          const mainList = p.formulaBreakdown?.rawInciList || [];
+          const inci =
+            mainList.length > 0
+              ? mainList.join(', ')
+              : p.ingredientListRaw ||
+                (Array.isArray(p.ingredients)
+                  ? p.ingredients.map((i) => i.inciName || i).filter(Boolean).join(', ')
+                  : '');
+          const pName = p.name || '';
+          const bName = p.brandName || '';
+          const displayLabel = bName && pName ? `${bName} — ${pName}` : pName;
+          const nextMeta = {
+            productName: pName,
+            department: p.department || '',
+            category: p.categoryName || '',
+            targetArea: p.formulaBreakdown?.targetArea || '',
+            targetSkinTypes: Array.isArray(p.targetSkinTypes) ? p.targetSkinTypes : [],
+          };
+          setInputText(inci);
+          setSourceProduct(displayLabel);
+          setLoadedMeta(nextMeta);
+          setResults(null);
+          setIsInputExpanded(true);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            toast.error('Could not load product ingredients. You can still paste an INCI list below.');
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     if (urlIngredients) {
       setInputText(urlIngredients);
       if (urlBrandName && urlProductName) {
@@ -406,12 +485,60 @@ export default function IngredientAnalyzer() {
       } else if (urlProductName) {
         setSourceProduct(urlProductName);
       }
+      setLoadedMeta({
+        productName: urlProductName,
+        department: urlDepartment,
+        category: urlCategory,
+        targetArea: urlTargetArea,
+        targetSkinTypes: urlTargetSkinTypes,
+      });
       setResults(null);
       setIsInputExpanded(true);
     }
-  }, [urlIngredients, urlBrandName, urlProductName]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [urlProductId, urlIngredients, urlBrandName, urlProductName]);
+
+  // Auto-run analysis when coming from PDP and user already has a configured Skin ID
+  useEffect(() => {
+    const fromPdp = Boolean(urlProductId || urlIngredients);
+    const key = `${urlProductId || urlIngredients}:${inputText.length}`;
+    if (
+      fromPdp &&
+      !authLoading &&
+      user &&
+      isUserSkinIdConfigured(user) &&
+      inputText.trim() &&
+      !results &&
+      !loading &&
+      autoAnalyzedKeyRef.current !== key
+    ) {
+      autoAnalyzedKeyRef.current = key;
+      runAnalysis(inputText, loadedMeta);
+    }
+  }, [
+    urlProductId,
+    urlIngredients,
+    authLoading,
+    user,
+    isUserSkinIdConfigured,
+    inputText,
+    results,
+    loading,
+    loadedMeta,
+    runAnalysis,
+  ]);
 
   const handleFillSample = () => {
+    if (
+      inputText.trim() &&
+      inputText.trim() !== SAMPLE_FORMULA &&
+      !window.confirm('Replace your current INCI list with the sample formula?')
+    ) {
+      return;
+    }
     setInputText(SAMPLE_FORMULA);
     setSourceProduct('');
     setResults(null);
@@ -440,14 +567,34 @@ export default function IngredientAnalyzer() {
 
   const userAllergyList = (user?.skinProfile?.allergies || []).map((a) => a.ingredientName || a);
 
-  // Collect all ingredients to watch (allergens + potent actives/cautions)
+  const allergyMatchSet = new Set(
+    (results?.allergy_matches || []).map((a) => a.toLowerCase())
+  );
+
+  // Collect skin-type-specific ingredients to watch (EXCLUDING personal allergens so they are never duplicated under skin-type notes)
   const watchIngredientsList = results
     ? [
-        ...(results.allergy_matches || []),
         ...(results._watchIngredients || []),
-        ...(results.cautions || []).flatMap((c) => c.ingredients_involved || []),
-      ].filter((v, idx, arr) => v && arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx)
+        ...(results.cautions || [])
+          .filter((c) => c.type !== 'allergy')
+          .flatMap((c) => c.ingredients_involved || []),
+      ]
+        .filter((v) => v && !allergyMatchSet.has(v.toLowerCase()))
+        .filter((v, idx, arr) => arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx)
     : [];
+
+  // Deduplicate cautions: personal allergy block already displays allergy matches,
+  // and fragrance disclosure is redundant when fragrance allergens are already flagged.
+  const nonAllergyCautions = (results?.cautions || []).filter((c) => c.type !== 'allergy');
+  const hasFragranceAllergyMatch = (results?.allergy_matches || []).some((m) => {
+    const low = m.toLowerCase();
+    return (
+      low.includes('fragrance') ||
+      low.includes('parfum') ||
+      Array.from(EU26_FRAGRANCE_ALLERGENS).some((eu) => low.includes(eu))
+    );
+  });
+  const showFragranceDisclosure = Boolean(results?.fragrance_disclosure) && !hasFragranceAllergyMatch;
 
   return (
     <div className="ia-page">
@@ -457,6 +604,18 @@ export default function IngredientAnalyzer() {
       <div className="container">
         {/* ── 1. COMPACT PAGE HEADER & TOOLBAR ── */}
         <header className="ia-layout-header">
+          {urlProductId && (
+            <div style={{ marginBottom: '12px' }}>
+              <Link
+                to={`/products/${encodeURIComponent(urlProductId)}`}
+                className="btn btn-secondary btn-sm"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <ArrowLeft size={14} />
+                <span>Back to product</span>
+              </Link>
+            </div>
+          )}
           <div className="ia-header-top-row">
             <div className="ia-header-title-group">
               <div className="ia-header-badge">
@@ -724,11 +883,23 @@ export default function IngredientAnalyzer() {
                         <div className="ia-input-actions-top">
                           {inputText && (
                             <>
-                              <button className="btn btn-icon btn-sm" onClick={handleCopy} title="Copy INCI" type="button">
+                              <button
+                                className="btn btn-icon btn-sm"
+                                onClick={handleCopy}
+                                title="Copy INCI list"
+                                aria-label="Copy INCI list"
+                                type="button"
+                              >
                                 <Copy size={14} />
                               </button>
-                              <button className="btn btn-icon btn-sm" onClick={handleClear} title="Clear" type="button">
-                                <RotateCcw size={14} />
+                              <button
+                                className="btn btn-icon btn-sm"
+                                onClick={handleClear}
+                                title="Clear INCI list"
+                                aria-label="Clear INCI list"
+                                type="button"
+                              >
+                                <Trash2 size={14} />
                               </button>
                             </>
                           )}
@@ -837,8 +1008,8 @@ export default function IngredientAnalyzer() {
                         </div>
                       </div>
 
-                      {/* Automatic Application & Area Suitability Guidance */}
-                      {results._areaGuidance && (
+                      {/* Automatic Application & Area Suitability Guidance (hide "Recommended for" when verdict is Avoid) */}
+                      {results._areaGuidance && results.verdict !== 'AllergyConflict' && (
                         <div className="ia-area-suitability-box">
                           <div className="ia-area-suitability-row">
                             <span className="ia-area-suitability-label">Recommended for:</span>
@@ -852,6 +1023,20 @@ export default function IngredientAnalyzer() {
                               {results._areaGuidance.notSuitableFor}
                             </span>
                           </div>
+                        </div>
+                      )}
+
+                      {/* Prominent Safe Alternatives CTA right inside Verdict Card when verdict is Avoid */}
+                      {results.verdict === 'AllergyConflict' && (
+                        <div style={{ marginTop: '14px' }}>
+                          <Link
+                            to={`/products?safeForMe=true${loadedMeta.category ? `&category=${encodeURIComponent(loadedMeta.category)}` : ''}`}
+                            className="btn btn-primary btn-sm ia-safe-catalog-link"
+                          >
+                            <ShieldCheck size={15} />
+                            <span>Browse Products Filtered &ldquo;Safe for My Skin&rdquo;</span>
+                            <ArrowRight size={14} />
+                          </Link>
                         </div>
                       )}
 
@@ -879,21 +1064,21 @@ export default function IngredientAnalyzer() {
 
                         <span
                           className={`ia-summary-pill ${
-                            watchIngredientsList.length > 0 || results.cautions?.length > 0
+                            watchIngredientsList.length > 0 || nonAllergyCautions.length > 0
                               ? 'pill-warn'
                               : 'pill-safe'
                           }`}
                         >
                           <span
                             className={`ia-dot ${
-                              watchIngredientsList.length > 0 || results.cautions?.length > 0
+                              watchIngredientsList.length > 0 || nonAllergyCautions.length > 0
                                 ? 'dot-warn'
                                 : 'dot-safe'
                             }`}
                           />
-                          {watchIngredientsList.length > 0 || results.cautions?.length > 0
-                            ? `Usage & Sensitivity Notes: ${Math.max(watchIngredientsList.length, results.cautions?.length || 0)}`
-                            : 'Gentle Formula: 0 Irritant Notes'}
+                          {watchIngredientsList.length > 0 || nonAllergyCautions.length > 0
+                            ? `Usage & Sensitivity Notes: ${Math.max(watchIngredientsList.length, nonAllergyCautions.length)}`
+                            : 'Gentle Formula: 0 Skin-Type Notes'}
                         </span>
                       </div>
 
@@ -962,9 +1147,17 @@ export default function IngredientAnalyzer() {
                                     }`}
                                   >
                                     <div className="ia-simple-ing-header">
-                                      <strong className="ia-simple-ing-name">
-                                        {item.common_name}
-                                      </strong>
+                                      <div>
+                                        <strong className="ia-simple-ing-name">
+                                          {item.common_name}
+                                        </strong>
+                                        {item.inci_name &&
+                                          item.common_name.toLowerCase() !== item.inci_name.toLowerCase() && (
+                                            <div style={{ fontSize: '0.74rem', color: '#8C7A6B', fontStyle: 'italic' }}>
+                                              INCI: {item.inci_name}
+                                            </div>
+                                          )}
+                                      </div>
                                       <div className="ia-simple-ing-badges">
                                         <span
                                           className={`ingredient-tag ${
@@ -1017,7 +1210,7 @@ export default function IngredientAnalyzer() {
                               <div className="guide-tags">
                                 {results.allergy_matches.map((alg) => (
                                   <span key={alg} className="ingredient-tag danger">
-                                    {alg}
+                                    {describeAllergenMatch(alg, userAllergyList)}
                                   </span>
                                 ))}
                               </div>
@@ -1055,22 +1248,20 @@ export default function IngredientAnalyzer() {
                             </p>
                           )}
 
-                          {/* Detailed Plain-English Cautions */}
-                          {(results.cautions?.length > 0 || results.fragrance_disclosure) && (
+                          {/* Detailed Plain-English Cautions (deduplicated from Personal Allergy block) */}
+                          {(nonAllergyCautions.length > 0 || showFragranceDisclosure) && (
                             <div className="ia-simple-cautions-stack">
-                              {results.cautions?.map((c, i) => (
+                              {nonAllergyCautions.map((c, i) => (
                                 <div
                                   key={i}
-                                  className={`ia-simple-caution-box ${
-                                    c.type === 'allergy' ? 'caution-danger' : 'caution-warn'
-                                  }`}
+                                  className="ia-simple-caution-box caution-warn"
                                 >
                                   <strong>{c.title || 'How to Use Safely'}:</strong>
                                   <p>{c.caution}</p>
                                 </div>
                               ))}
 
-                              {results.fragrance_disclosure && (
+                              {showFragranceDisclosure && (
                                 <div className="ia-simple-caution-box caution-neutral">
                                   <strong>Scent &amp; Fragrance Note:</strong>
                                   <p>{results.fragrance_disclosure}</p>
@@ -1097,17 +1288,19 @@ export default function IngredientAnalyzer() {
                           )}
                         </div>
 
-                        {/* Safe Alternatives CTA */}
-                        <div className="ia-watch-card-footer">
-                          <Link
-                            to={`/products?safeForMe=true${urlCategory ? `&category=${encodeURIComponent(urlCategory)}` : ''}`}
-                            className="btn btn-primary btn-sm ia-safe-catalog-link"
-                          >
-                            <ShieldCheck size={15} />
-                            <span>Browse Products Filtered &ldquo;Safe for My Skin&rdquo;</span>
-                            <ArrowRight size={14} />
-                          </Link>
-                        </div>
+                        {/* Safe Alternatives CTA (shown here for non-Avoid verdicts; Avoid already shows it inside Verdict card) */}
+                        {results.verdict !== 'AllergyConflict' && (
+                          <div className="ia-watch-card-footer">
+                            <Link
+                              to={`/products?safeForMe=true${loadedMeta.category ? `&category=${encodeURIComponent(loadedMeta.category)}` : ''}`}
+                              className="btn btn-primary btn-sm ia-safe-catalog-link"
+                            >
+                              <ShieldCheck size={15} />
+                              <span>Browse Products Filtered &ldquo;Safe for My Skin&rdquo;</span>
+                              <ArrowRight size={14} />
+                            </Link>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1128,12 +1321,24 @@ export default function IngredientAnalyzer() {
                               All {results.total_ingredients_count} Ingredients Inside This Formula
                             </h3>
                             <p className="guide-text" style={{ margin: 0, fontSize: '0.84rem' }}>
-                              Listed in order of concentration. Sage = Key Beneficial Active · Warm Amber = Active / Watch Note · Neutral = Supporting Base.
+                              As listed on packaging.{' '}
+                              <span style={{ color: '#B91C1C', fontWeight: 600 }}>Red</span> = Personal Allergen ·{' '}
+                              <span style={{ color: '#2D5A43', fontWeight: 600 }}>Sage</span> = Key Beneficial Active ·{' '}
+                              <span style={{ color: '#9A5B13', fontWeight: 600 }}>Amber</span> = Active / Watch Note ·{' '}
+                              <span style={{ fontWeight: 600 }}>Neutral</span> = Supporting Base.
                             </p>
                           </div>
-                          <button type="button" className="btn btn-secondary btn-sm">
-                            <span>{showFullInci ? 'Hide Role Groups' : 'Group by Function'}</span>
-                            {showFullInci ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${showFullInci ? 'btn-primary' : 'btn-secondary'}`}
+                            aria-pressed={showFullInci}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowFullInci((v) => !v);
+                            }}
+                          >
+                            <Layers size={14} />
+                            <span>{showFullInci ? 'Grouped by Function' : 'Group by Function'}</span>
                           </button>
                         </div>
 

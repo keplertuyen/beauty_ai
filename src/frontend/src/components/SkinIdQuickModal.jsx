@@ -342,7 +342,7 @@ export default function SkinIdQuickModal({ isOpen, onClose, onSaved }) {
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
                 type="text"
-                placeholder="Add another INCI ingredient to avoid (e.g., Niacinamide, Benzoyl Peroxide)..."
+                placeholder="Add custom INCI (e.g., Niacinamide, Benzoyl Peroxide)"
                 value={customAllergy}
                 onChange={(e) => setCustomAllergy(e.target.value)}
                 onKeyDown={(e) => {
@@ -394,9 +394,9 @@ export default function SkinIdQuickModal({ isOpen, onClose, onSaved }) {
                       borderRadius: '999px',
                       fontSize: '0.78rem',
                       fontWeight: 600,
-                      border: active ? '1.5px solid #2E6F4E' : '1px solid #E2D9D0',
-                      background: active ? 'rgba(46, 111, 78, 0.1)' : '#FFFFFF',
-                      color: active ? '#2E6F4E' : '#4A3728',
+                      border: active ? '1.5px solid #8F5B42' : '1px solid #E2D9D0',
+                      background: active ? 'var(--accent-soft)' : '#FFFFFF',
+                      color: active ? '#8F5B42' : '#4A3728',
                       cursor: 'pointer',
                     }}
                   >

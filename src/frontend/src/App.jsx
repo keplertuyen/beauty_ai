@@ -22,6 +22,8 @@ const Profile = lazy(() => import('./pages/Profile'));
 const ExpertConsult = lazy(() => import('./pages/ExpertConsult'));
 const SupportCenter = lazy(() => import('./pages/SupportCenter'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const TermsOfService = lazy(() => import('./pages/TermsOfService'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 function PageLoader() {
@@ -97,6 +99,8 @@ function AppContentLayout() {
             <Route path="/expert-consult" element={<ExpertConsult />} />
             <Route path="/support" element={<SupportCenter />} />
             <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfService />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

@@ -21,8 +21,8 @@ status: in-progress
 - [x] Remove frontend verdict override in `normalizeAnalysisResults`, remove `'Sensitive'` fallback (`IngredientAnalyzer.jsx:391`), add short verdict disclaimer.
 
 ## Đợt C — Flow, Content, UI & Footer
-- [ ] Support `?product_id=` + auto-run when Skin ID is configured + `← Back to product` link; switch PDP button icon to `ArrowRight`.
-- [ ] Deduplicate allergy warnings, hide `Recommended for` on `Avoid`, split `hasFragrance`/`hasDryingAlcohol`, explain allergen match, move Safe-for-My-Skin CTA into verdict card on `Avoid`.
-- [ ] Standardize ingredient display names (preserve common + INCI).
-- [ ] UI fixes (PDP tags/badges/right-edge artifact, Modal placeholder/styles, Analyzer emoji/aria-label/confirm sample/legend/toggle, Footer + Privacy & Terms pages).
-- [ ] Record Fragrance/EU-26 decision in `docs/domain-rules.md`.
+- [x] Support `?product_id=` + auto-run when Skin ID is configured + `← Back to product` link; switch PDP button icon to `ArrowRight`.
+- [x] Deduplicate allergy warnings, hide `Recommended for` on `Avoid`, split `hasFragrance`/`hasDryingAlcohol`, explain allergen match, move Safe-for-My-Skin CTA into verdict card on `Avoid`.
+- [x] Standardize ingredient display names (preserve common + INCI).
+- [x] UI fixes (PDP tags/badges, Modal placeholder/styles, Analyzer emoji/aria-label/confirm sample/legend/toggle, Footer + Privacy & Terms pages).
+- [x] Record Fragrance/EU-26 decision in `docs/domain-rules.md`.

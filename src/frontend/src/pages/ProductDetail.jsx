@@ -26,6 +26,7 @@ import {
   Minus,
   X,
   ExternalLink,
+  ArrowRight,
   Sun,
   Moon,
   AlertCircle,
@@ -832,28 +833,7 @@ export default function ProductDetail() {
     structuredIngredients.length;
 
   const handleDeepAnalysisClick = () => {
-    const inciString =
-      mainInciList.length > 0
-        ? mainInciList.join(', ')
-        : structuredIngredients.map((i) => i.inciName).join(', ');
-
-    const targetSkins = Array.isArray(product.targetSkinTypes)
-      ? product.targetSkinTypes.join(',')
-      : Array.isArray(product.target_skin_types)
-      ? product.target_skin_types.join(',')
-      : '';
-
-    const targetUrl = `/ingredient-analyzer?ingredients=${encodeURIComponent(
-      inciString
-    )}&product_name=${encodeURIComponent(productName)}&brand_name=${encodeURIComponent(
-      brandName
-    )}&department=${encodeURIComponent(department)}&category=${encodeURIComponent(
-      categoryName
-    )}&target_area=${encodeURIComponent(formulaBreakdown?.targetArea || '')}${
-      targetSkins ? `&target_skin_types=${encodeURIComponent(targetSkins)}` : ''
-    }`;
-
-    navigate(targetUrl);
+    navigate(`/ingredient-analyzer?product_id=${encodeURIComponent(productId)}`);
   };
 
   const routine = getRoutineInfo(categoryName, department);
@@ -1396,7 +1376,7 @@ export default function ProductDetail() {
                     >
                       <FlaskConical size={15} />
                       <span>Deep Formula Analysis</span>
-                      <ExternalLink size={13} />
+                      <ArrowRight size={14} />
                     </button>
                   )}
                 </div>
