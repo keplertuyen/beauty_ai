@@ -1237,6 +1237,15 @@ export default function ProductDetail() {
                 aria-labelledby="pd-tab-info"
                 className="pd-tab-info-content animate-fadeIn"
               >
+                {product.description && (
+                  <div className="pd-desc-block">
+                    <h3 className="pd-block-heading">
+                      {t('pd_description', 'Product Description')}
+                    </h3>
+                    <p className="pd-desc-text">{product.description}</p>
+                  </div>
+                )}
+
                 {highlights.length > 0 && (
                   <div className="pd-highlights-block">
                     <h3 className="pd-block-heading">
@@ -1258,85 +1267,6 @@ export default function ProductDetail() {
                   </div>
                 )}
 
-                {/* Department Context Card / Routine Positioning Card */}
-                {routine ? (
-                  <div className="pd-routine-card">
-                    <div className="pd-routine-header">
-                      <span className="pd-routine-step-badge">{routine.step}</span>
-                      <span className="pd-routine-time-badge">
-                        {routine.time.includes('AM') && (
-                          <Sun size={13} style={{ marginRight: 3, verticalAlign: 'middle' }} />
-                        )}
-                        {routine.time.includes('PM') && (
-                          <Moon size={13} style={{ marginRight: 3, verticalAlign: 'middle' }} />
-                        )}
-                        {routine.time}
-                      </span>
-                    </div>
-                    <p className="pd-routine-tip">{routine.tip}</p>
-                  </div>
-                ) : department === 'Tools & Brushes' ? (
-                  <div className="pd-routine-card pd-routine-dept">
-                    <div className="pd-routine-header">
-                      <span className="pd-routine-step-badge badge-dept-tool">
-                        Tool &amp; Accessory Care
-                      </span>
-                      <span className="pd-routine-time-badge">Hygiene &amp; Care</span>
-                    </div>
-                    <p className="pd-routine-tip">
-                      Clean bristles or applicator weekly with a gentle brush cleaner or warm soapy
-                      water. Lay flat to dry to preserve shape and prevent bacteria accumulation.
-                    </p>
-                  </div>
-                ) : department === 'Fragrance' ? (
-                  <div className="pd-routine-card pd-routine-dept">
-                    <div className="pd-routine-header">
-                      <span className="pd-routine-step-badge badge-dept-fragrance">
-                        Scent Application
-                      </span>
-                      <span className="pd-routine-time-badge">Pulse Points</span>
-                    </div>
-                    <p className="pd-routine-tip">
-                      Spritz onto pulse points (wrists, neck, behind ears) from 5-7 inches away.
-                      Allow to dry naturally without rubbing to preserve the delicate olfactory top
-                      and heart notes.
-                    </p>
-                  </div>
-                ) : department === 'Makeup' ? (
-                  <div className="pd-routine-card pd-routine-dept">
-                    <div className="pd-routine-header">
-                      <span className="pd-routine-step-badge badge-dept-makeup">
-                        Makeup Artistry
-                      </span>
-                      <span className="pd-routine-time-badge">Application Tip</span>
-                    </div>
-                    <p className="pd-routine-tip">
-                      Apply onto hydrated skin. Blend smoothly with appropriate brush, sponge, or
-                      fingertips, layering gradually for desired opacity and long-lasting finish.
-                    </p>
-                  </div>
-                ) : department === 'Hair' ? (
-                  <div className="pd-routine-card pd-routine-dept">
-                    <div className="pd-routine-header">
-                      <span className="pd-routine-step-badge badge-dept-hair">Hair Ritual</span>
-                      <span className="pd-routine-time-badge">Hair Care</span>
-                    </div>
-                    <p className="pd-routine-tip">
-                      Work evenly through damp or dry hair, focusing on mid-lengths and ends. Style
-                      or rinse according to formula directions.
-                    </p>
-                  </div>
-                ) : null}
-
-                {product.description && (
-                  <div className="pd-desc-block">
-                    <h3 className="pd-block-heading">
-                      {t('pd_description', 'Product Description')}
-                    </h3>
-                    <p className="pd-desc-text">{product.description}</p>
-                  </div>
-                )}
-
                 {product.how_to_use && (
                   <div className="pd-how-block">
                     <h3 className="pd-block-heading">{t('pd_how_to_use', 'How to Use')}</h3>
@@ -1345,6 +1275,89 @@ export default function ProductDetail() {
                     </div>
                   </div>
                 )}
+
+                {/* Department Context Card / Routine Positioning Card (placed below Product Description) */}
+                {routine ? (
+                  <div className="pd-routine-section">
+                    <h3 className="pd-block-heading" style={{ marginBottom: '12px' }}>
+                      Routine Placement
+                    </h3>
+                    <div className="pd-routine-card">
+                      <div className="pd-routine-header">
+                        <span className="pd-routine-step-badge">{routine.step}</span>
+                        <span className="pd-routine-time-badge">
+                          {routine.time.includes('AM') && (
+                            <Sun size={13} style={{ marginRight: 3, verticalAlign: 'middle' }} />
+                          )}
+                          {routine.time.includes('PM') && (
+                            <Moon size={13} style={{ marginRight: 3, verticalAlign: 'middle' }} />
+                          )}
+                          {routine.time}
+                        </span>
+                      </div>
+                      <p className="pd-routine-tip">{routine.tip}</p>
+                    </div>
+                  </div>
+                ) : department === 'Tools & Brushes' ? (
+                  <div className="pd-routine-section">
+                    <div className="pd-routine-card pd-routine-dept">
+                      <div className="pd-routine-header">
+                        <span className="pd-routine-step-badge badge-dept-tool">
+                          Tool &amp; Accessory Care
+                        </span>
+                        <span className="pd-routine-time-badge">Hygiene &amp; Care</span>
+                      </div>
+                      <p className="pd-routine-tip">
+                        Clean bristles or applicator weekly with a gentle brush cleaner or warm soapy
+                        water. Lay flat to dry to preserve shape and prevent bacteria accumulation.
+                      </p>
+                    </div>
+                  </div>
+                ) : department === 'Fragrance' ? (
+                  <div className="pd-routine-section">
+                    <div className="pd-routine-card pd-routine-dept">
+                      <div className="pd-routine-header">
+                        <span className="pd-routine-step-badge badge-dept-fragrance">
+                          Scent Application
+                        </span>
+                        <span className="pd-routine-time-badge">Pulse Points</span>
+                      </div>
+                      <p className="pd-routine-tip">
+                        Spritz onto pulse points (wrists, neck, behind ears) from 5-7 inches away.
+                        Allow to dry naturally without rubbing to preserve the delicate olfactory top
+                        and heart notes.
+                      </p>
+                    </div>
+                  </div>
+                ) : department === 'Makeup' ? (
+                  <div className="pd-routine-section">
+                    <div className="pd-routine-card pd-routine-dept">
+                      <div className="pd-routine-header">
+                        <span className="pd-routine-step-badge badge-dept-makeup">
+                          Makeup Artistry
+                        </span>
+                        <span className="pd-routine-time-badge">Application Tip</span>
+                      </div>
+                      <p className="pd-routine-tip">
+                        Apply onto hydrated skin. Blend smoothly with appropriate brush, sponge, or
+                        fingertips, layering gradually for desired opacity and long-lasting finish.
+                      </p>
+                    </div>
+                  </div>
+                ) : department === 'Hair' ? (
+                  <div className="pd-routine-section">
+                    <div className="pd-routine-card pd-routine-dept">
+                      <div className="pd-routine-header">
+                        <span className="pd-routine-step-badge badge-dept-hair">Hair Ritual</span>
+                        <span className="pd-routine-time-badge">Hair Care</span>
+                      </div>
+                      <p className="pd-routine-tip">
+                        Work evenly through damp or dry hair, focusing on mid-lengths and ends. Style
+                        or rinse according to formula directions.
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             )}
 
