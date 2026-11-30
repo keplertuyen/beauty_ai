@@ -569,3 +569,120 @@
   width: 100%;
   margin-top: 12px;
 }
+
+/* ═══════════════════════════════════════════════
+   RESPONSIVE BREAKPOINTS (1024px / 860px / 600px)
+   ═══════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .routine-filter-card {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .routine-pill-group {
+    flex-wrap: wrap;
+  }
+
+  .routine-safety-banner {
+    flex-wrap: wrap;
+  }
+
+  .routine-cta-wrap {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 860px) {
+  .routine-column-header {
+    min-height: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .routine-view-page {
+    padding: 16px 0 48px;
+    overflow-x: hidden;
+  }
+
+  .routine-container {
+    padding: 0 16px;
+  }
+
+  .routine-hero-title {
+    font-size: 1.55rem;
+  }
+
+  .routine-filter-card {
+    padding: 16px;
+    gap: 14px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .routine-pill-group {
+    flex-wrap: wrap;
+  }
+
+  .routine-generate-btn {
+    width: 100%;
+  }
+
+  .routine-safety-banner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .safety-badge-left {
+    flex: 1 1 auto;
+  }
+
+  .routine-cta-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .routine-total-price {
+    text-align: left;
+  }
+
+  .btn-chat-to-cart,
+  .btn-save-routine {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .routine-column-card {
+    padding: 16px;
+  }
+
+  .routine-step-item {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .step-content {
+    width: 100%;
+  }
+
+  .step-product-mini {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .step-prod-img {
+    width: 42px;
+    height: 42px;
+  }
+
+  .step-cart-label {
+    display: none;
+  }
+
+  .step-cart-btn {
+    padding: 8px;
+  }
+}
