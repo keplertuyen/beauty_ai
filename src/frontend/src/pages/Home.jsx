@@ -99,11 +99,6 @@ export default function Home() {
         ))}
 
         <div className="container home-hero-content">
-          <div className="home-hero-badge animate-fadeIn">
-            <ShieldCheck size={14} />
-            <span>{t('home_hero_badge')}</span>
-          </div>
-
           <h1 className="home-hero-title display-font animate-fadeIn" style={{ animationDelay: '0.1s' }}>
             {t('home_hero_title')}
           </h1>
