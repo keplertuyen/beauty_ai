@@ -48,6 +48,10 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+  const cartRef = useRef(cart);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
   useEffect(() => {
     const handleAuthExpired = () => {
@@ -183,6 +187,7 @@ export const AppProvider = ({ children }) => {
       };
     });
 
+    cartRef.current = normalized;
     setCart(normalized);
     const totalCount = normalized.reduce((sum, i) => sum + i.quantity, 0);
     setCartCount(totalCount);
@@ -325,17 +330,18 @@ export const AppProvider = ({ children }) => {
       : Number(productIdOrObj);
 
     try {
-      const existingIndex = cart.findIndex((item) => Number(item.product_id ?? item.id) === pid);
+      const currentCart = cartRef.current;
+      const existingIndex = currentCart.findIndex((item) => Number(item.product_id ?? item.id) === pid);
       if (existingIndex >= 0) {
-        const nextCart = cart.map((item, idx) =>
+        const nextCart = currentCart.map((item, idx) =>
           idx === existingIndex
             ? { ...item, quantity: item.quantity + qtyToAdd }
             : item
         );
         syncCartState(nextCart, user);
         setConflictAcknowledged(false);
-        toast.success(t('toast_cart_added'));
-        return;
+        toast.success(t('toast_cart_added'), { id: 'cart-added' });
+        return true;
       }
 
       let prodData = typeof productIdOrObj === 'object' && (productIdOrObj.name || productIdOrObj.product_name) ? productIdOrObj : null;
@@ -357,13 +363,58 @@ export const AppProvider = ({ children }) => {
         quantity: qtyToAdd,
       };
 
-      syncCartState([...cart, newItem], user);
+      syncCartState([...cartRef.current, newItem], user);
       setConflictAcknowledged(false);
-      toast.success(t('toast_cart_added'));
+      toast.success(t('toast_cart_added'), { id: 'cart-added' });
+      return true;
     } catch (err) {
       console.error('Add to cart error:', err);
       toast.error(err.response?.data?.detail || err.message || t('toast_cart_add_failed'));
+      return false;
     }
+  };
+
+  const addItemsToCart = (productsList = []) => {
+    if (!user) {
+      toast.error(t('toast_login_required_cart'));
+      window.dispatchEvent(new CustomEvent('open-auth-modal'));
+      return false;
+    }
+    if (isAdmin) {
+      toast.error(t('toast_admin_cannot_shop', 'Admin accounts are for management only and cannot place orders.'));
+      return false;
+    }
+
+    const nextCart = [...cartRef.current];
+    productsList.forEach((prodData) => {
+      if (!prodData) return;
+      const pid = Number(prodData.id ?? prodData.product_id);
+      if (!pid || Number.isNaN(pid)) return;
+      const existingIndex = nextCart.findIndex((item) => Number(item.product_id ?? item.id) === pid);
+      if (existingIndex >= 0) {
+        nextCart[existingIndex] = {
+          ...nextCart[existingIndex],
+          quantity: nextCart[existingIndex].quantity + 1,
+        };
+      } else {
+        nextCart.push({
+          id: pid,
+          product_id: pid,
+          code: prodData.code || '',
+          product_name: prodData.name ?? prodData.product_name ?? 'Beauty Product',
+          brand_name: prodData.brandName ?? prodData.brand_name ?? (typeof prodData.brand === 'string' ? prodData.brand : prodData.brand?.name) ?? 'BeautyAI',
+          category_name: prodData.categoryName ?? prodData.primary_category ?? (typeof prodData.category === 'string' ? prodData.category : prodData.category?.name) ?? 'Skincare',
+          department: prodData.department ?? 'Skincare',
+          price_usd: parseFloat(prodData.priceUsd ?? prodData.price_usd ?? prodData.price) || 0,
+          image_url: prodData.imageUrl ?? prodData.image_url,
+          quantity: 1,
+        });
+      }
+    });
+
+    syncCartState(nextCart, user);
+    setConflictAcknowledged(false);
+    return true;
   };
 
   const removeItemFromCart = async (productId) => {
@@ -450,7 +501,7 @@ export const AppProvider = ({ children }) => {
       cartOpen, setCartOpen,
       loading, authLoading,
       login, register, logout,
-      loadCart, addItemToCart, removeItemFromCart, updateItemQuantity, clearCart,
+      loadCart, addItemToCart, addItemsToCart, removeItemFromCart, updateItemQuantity, clearCart,
       toggleWishlistItem, clearWishlist, isInWishlist,
       lang, changeLanguage, t,
       currency, changeCurrency, exchangeRate, formatPrice, formatDualPrice,

@@ -13,7 +13,7 @@ import './RoutineView.css';
 
 export default function RoutineView() {
   const navigate = useNavigate();
-  const { user, addItemToCart, t } = useApp();
+  const { user, addItemToCart, addItemsToCart, t } = useApp();
 
   const [skinType, setSkinType] = useState(
     user?.skin_type || user?.skinProfile?.skinType || user?.skinProfile?.skin_type || 'Normal'
@@ -91,8 +91,9 @@ export default function RoutineView() {
       }
     });
 
-    unique.forEach(p => addItemToCart(p, 1));
-    toast.success(t('routine_toast_added_all').replace('{count}', String(unique.length)));
+    if (addItemsToCart(unique)) {
+      toast.success(t('routine_toast_added_all').replace('{count}', String(unique.length)), { id: 'routine-cart-all' });
+    }
   };
 
   const handleSaveRoutine = async () => {
@@ -462,8 +463,9 @@ export default function RoutineView() {
                     type="button"
                     className="btn btn-secondary btn-sm saved-routine-cart-btn"
                     onClick={() => {
-                      sr.products?.forEach(p => addItemToCart(p, 1));
-                      toast.success(t('routine_toast_added_saved').replace('{count}', String(sr.products.length)));
+                      if (addItemsToCart(sr.products || [])) {
+                        toast.success(t('routine_toast_added_saved').replace('{count}', String(sr.products.length)), { id: 'routine-cart-saved' });
+                      }
                     }}
                   >
                     <ShoppingBag size={14} />
