@@ -189,14 +189,14 @@ export default function RoutineView() {
         {routineResult && (
           <div className="routine-safety-banner animate-fadeIn">
             <div className="safety-badge-left">
-              <ShieldCheck size={26} color="#059669" />
-              <div>
-                <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: '#065F46' }}>
+              <ShieldCheck size={24} className="safety-banner-icon" />
+              <div className="safety-banner-copy">
+                <h4 className="safety-banner-title">
                   {routineResult.internalConflicts?.length === 0
                     ? 'Zero Active Ingredient Conflicts Detected'
                     : 'Active Ingredient Interactions Detected'}
                 </h4>
-                <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: '#047857' }}>
+                <p className="safety-banner-desc">
                   {routineResult.internalConflicts?.length === 0
                     ? 'AM & PM steps are scientifically sequenced (Retinoids at night, Vitamin C in morning) for maximum absorption without irritation.'
                     : 'The system has segregated steps into separate routines to safeguard your skin barrier.'}
@@ -233,15 +233,15 @@ export default function RoutineView() {
         {routineResult && (
           <div className="routine-columns-grid">
             {/* AM ROUTINE */}
-            <div className="routine-column-card glass-card animate-fadeIn">
+            <div className="routine-column-card routine-column-card--am glass-card animate-fadeIn">
               <div className="routine-column-header am-header">
                 <div className="routine-col-heading">
-                  <Sun size={22} color="#D97706" className="routine-col-icon" />
+                  <Sun size={22} className="routine-col-icon routine-col-icon--am" />
                   <div className="routine-col-heading-text">
-                    <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#92400E' }}>
+                    <h3 className="routine-col-title">
                       {t('routine_am_title')}
                     </h3>
-                    <span className="routine-col-subtitle" style={{ color: '#B45309' }}>
+                    <span className="routine-col-subtitle">
                       {t('routine_am_subtitle')}
                     </span>
                   </div>
@@ -303,15 +303,15 @@ export default function RoutineView() {
             </div>
 
             {/* PM ROUTINE */}
-            <div className="routine-column-card glass-card animate-fadeIn">
+            <div className="routine-column-card routine-column-card--pm glass-card animate-fadeIn">
               <div className="routine-column-header pm-header">
                 <div className="routine-col-heading">
-                  <Moon size={22} color="#6366F1" className="routine-col-icon" />
+                  <Moon size={22} className="routine-col-icon routine-col-icon--pm" />
                   <div className="routine-col-heading-text">
-                    <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#3730A3' }}>
+                    <h3 className="routine-col-title">
                       {t('routine_pm_title')}
                     </h3>
-                    <span className="routine-col-subtitle" style={{ color: '#4F46E5' }}>
+                    <span className="routine-col-subtitle">
                       {t('routine_pm_subtitle')}
                     </span>
                   </div>
@@ -416,8 +416,7 @@ export default function RoutineView() {
                     )}
                   </div>
                   <button
-                    className="btn btn-secondary btn-sm"
-                    style={{ width: '100%', marginTop: '12px' }}
+                    className="btn btn-secondary btn-sm saved-routine-cart-btn"
                     onClick={() => {
                       sr.products?.forEach(p => addItemToCart(p, 1));
                       toast.success(`Added ${sr.products.length} products to cart!`);

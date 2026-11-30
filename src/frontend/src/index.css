@@ -25,6 +25,11 @@
   --accent-amber-light: #FEF3C7;
   --accent-green: #2E6F4E;
   --accent-red: #B85D3B;
+  --success: #059669;
+  --success-hover: #047857;
+  --success-dark: #065F46;
+  --success-soft: #ECFDF5;
+  --success-border: #A7F3D0;
   
   /* Natural Backgrounds */
   --bg-primary: #FAF7F2;       /* Natural rice paper / linen canvas */
