@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Bot, User, ShoppingBag, MessageCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Bot, User, ShoppingBag, MessageCircle, Sparkles, UserCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApp } from '../context/AppContext';
 import { chatWithBot, getFAQ } from '../services/api';
 import { getProductImage, DEFAULT_PRODUCT_IMAGE } from '../utils/productImages';
+import SkinIdQuickModal from '../components/SkinIdQuickModal';
 import './ExpertConsult.css';
 
 /* parse **bold** → <strong> */
@@ -407,8 +409,14 @@ function FAQTab() {
 
 /* ── ExpertConsult page root ── */
 export default function ExpertConsult() {
-  const { user, t } = useApp();
+  const { user, authLoading, setAuthModalOpen, t } = useApp();
   const [activeTab, setActiveTab] = useState('chat');
+  const [skinIdModalOpen, setSkinIdModalOpen] = useState(false);
+
+  const skinTypeLabel = user?.skinProfile?.skinType || user?.skinProfile?.skin_type || null;
+  const allergyList = (user?.skinProfile?.allergies || [])
+    .map((a) => (typeof a === 'string' ? a : a.ingredientName || a.ingredient_name))
+    .filter(Boolean);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -466,48 +474,191 @@ export default function ExpertConsult() {
           hidden={activeTab !== 'chat'}
           className="ec-panel"
         >
-          <div className="ec-chat-card glass-card">
-            {/* Unified Chat Header: Angela AI + Direct Dermatology Specialist Zalo */}
-            <div
-              className="ec-chat-header"
-              style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div className="ec-bot-avatar"><Bot size={22} /></div>
-                <div className="ec-chat-header-info">
-                  <h3 className="ec-chat-title">Angela AI</h3>
-                  <span className="ec-chat-status">
-                    <span className="ec-status-dot" aria-hidden="true" />
-                    Online · Personalized Skincare Advisor
-                  </span>
-                </div>
-              </div>
-              <a
-                href="https://zalo.me/0944889901"
-                target="_blank"
-                rel="noopener noreferrer"
+          {!authLoading && !user ? (
+            <div style={{ position: 'relative', minHeight: '360px', marginBottom: '48px' }}>
+              <div
+                aria-hidden="true"
                 style={{
-                  background: '#0068FF',
-                  color: '#FFF',
-                  padding: '8px 16px',
-                  borderRadius: '999px',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: '0 4px 12px rgba(0, 104, 255, 0.2)',
-                  whiteSpace: 'nowrap',
+                  filter: 'blur(7px)',
+                  WebkitFilter: 'blur(7px)',
+                  opacity: 0.55,
+                  pointerEvents: 'none',
+                  userSelect: 'none',
                 }}
               >
-                <MessageCircle size={15} />
-                <span>Dermatology Specialist · 0944 889 901</span>
-              </a>
+                <div className="ec-chat-card glass-card" style={{ padding: '28px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '1.15rem', color: '#2C2018', marginBottom: '8px' }}>
+                    Angela AI · Personalized Skincare Advisor
+                  </div>
+                  <p style={{ margin: 0, color: '#5A4A40' }}>
+                    Personalized routine guidance and in-stock product recommendations matched to your Skin Type, Concerns, and Allergy Blacklist.
+                  </p>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '20px',
+                  zIndex: 10,
+                }}
+              >
+                <div
+                  className="glass-card animate-fadeIn"
+                  style={{
+                    maxWidth: '540px',
+                    width: '100%',
+                    padding: '36px 32px',
+                    textAlign: 'center',
+                    borderRadius: '20px',
+                    border: '1px solid rgba(196, 139, 113, 0.35)',
+                    background: 'rgba(255, 255, 255, 0.96)',
+                    backdropFilter: 'blur(16px)',
+                    boxShadow: '0 24px 60px rgba(44, 32, 24, 0.14)',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: '50%',
+                      background: 'rgba(196, 139, 113, 0.14)',
+                      color: '#8B5A3C',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: '16px',
+                    }}
+                  >
+                    <Sparkles size={24} />
+                  </div>
+                  <h2 style={{ margin: '0 0 10px', fontSize: '1.35rem', color: '#2C2018' }}>
+                    Personal Skin ID AI Consultation
+                  </h2>
+                  <p style={{ margin: '0 0 24px', color: '#5A4A40', fontSize: '0.95rem', lineHeight: 1.55 }}>
+                    Sign in to chat with <strong>Angela AI</strong> and get recommendations tailored to your personal{' '}
+                    <strong>Skin Type</strong> and <strong>Allergy Blacklist</strong>.
+                  </p>
+                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => setAuthModalOpen(true)}
+                      style={{ padding: '11px 24px', borderRadius: '999px' }}
+                    >
+                      Sign In to Unlock AI Chat
+                    </button>
+                    <Link
+                      to="/products"
+                      className="btn btn-secondary"
+                      style={{ padding: '11px 22px', borderRadius: '999px', textDecoration: 'none' }}
+                    >
+                      Back to Catalog
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
-            <ChatTab user={user} />
-          </div>
+          ) : (
+            <>
+              {user && (
+                <div
+                  className="glass-card"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                    padding: '12px 18px',
+                    marginBottom: '16px',
+                    borderRadius: '14px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '0.88rem' }}>
+                    <UserCheck size={16} color="#2E7D5B" />
+                    <strong>Active Skin ID:</strong>
+                    <span
+                      style={{
+                        background: 'rgba(46, 125, 91, 0.12)',
+                        color: '#2E7D5B',
+                        padding: '3px 10px',
+                        borderRadius: '999px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {skinTypeLabel ? `${skinTypeLabel} Skin` : 'Not Configured Yet'}
+                    </span>
+                    <span style={{ color: '#6B5B50' }}>
+                      · Allergy Blacklist:{' '}
+                      <strong>{allergyList.length > 0 ? allergyList.join(', ') : 'None declared'}</strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setSkinIdModalOpen(true)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', borderRadius: '999px' }}
+                  >
+                    <Sparkles size={13} />
+                    <span>{skinTypeLabel ? 'Edit Skin ID & Allergies' : 'Complete Skin ID (30s)'}</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="ec-chat-card glass-card">
+                {/* Unified Chat Header: Angela AI + Direct Dermatology Specialist Zalo */}
+                <div
+                  className="ec-chat-header"
+                  style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div className="ec-bot-avatar"><Bot size={22} /></div>
+                    <div className="ec-chat-header-info">
+                      <h3 className="ec-chat-title">Angela AI</h3>
+                      <span className="ec-chat-status">
+                        <span className="ec-status-dot" aria-hidden="true" />
+                        Online · Personalized Skincare Advisor
+                      </span>
+                    </div>
+                  </div>
+                  <a
+                    href="https://zalo.me/0944889901"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      background: '#0068FF',
+                      color: '#FFF',
+                      padding: '8px 16px',
+                      borderRadius: '999px',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      boxShadow: '0 4px 12px rgba(0, 104, 255, 0.2)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <MessageCircle size={15} />
+                    <span>Dermatology Specialist · 0944 889 901</span>
+                  </a>
+                </div>
+                <ChatTab user={user} />
+              </div>
+            </>
+          )}
         </div>
+
+        <SkinIdQuickModal
+          isOpen={skinIdModalOpen}
+          onClose={() => setSkinIdModalOpen(false)}
+        />
 
         <div
           id="panel-faq"

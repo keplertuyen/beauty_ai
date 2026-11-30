@@ -2,6 +2,7 @@ using System.Security.Claims;
 using BeautyAI.Application.DTOs;
 using BeautyAI.Application.Interfaces.Repositories;
 using BeautyAI.Application.Interfaces.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -36,6 +37,7 @@ public class AiController : ControllerBase
     ];
 
     [HttpPost("consult")]
+    [Authorize]
     public async Task<IActionResult> Consult(
         [FromBody] AiConsultRequest request,
         CancellationToken cancellationToken = default)
@@ -58,21 +60,35 @@ public class AiController : ControllerBase
         DigitalSkinIdDto? skinId = null;
         List<string> userAllergies = new();
 
-        if (User.Identity?.IsAuthenticated == true)
+        var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!int.TryParse(idClaim, out var userId))
+            return Unauthorized(new { message = "Please sign in to consult Angela AI with your personal Skin ID." });
+
+        skinId = await _skinProfileService.GetSkinProfileAsync(userId, cancellationToken);
+        if (skinId?.Allergies != null)
         {
-            var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (int.TryParse(idClaim, out var userId))
-            {
-                skinId = await _skinProfileService.GetSkinProfileAsync(userId, cancellationToken);
-                if (skinId?.Allergies != null)
-                {
-                    userAllergies = skinId.Allergies.Select(a => a.IngredientName).ToList();
-                }
-            }
+            userAllergies = skinId.Allergies.Select(a => a.IngredientName).ToList();
         }
 
-        var filter = new ProductFilterParams(PageSize: 120);
+        // Filter Skincare catalog strictly by user's SkinType and Allergy Blacklist (SafeForMe = true)
+        var filter = new ProductFilterParams(
+            Category: "Skincare",
+            SkinType: skinId?.SkinType,
+            SortBy: "rating",
+            SafeForMe: true,
+            PageSize: 120);
         var (products, _) = await _productRepository.GetProductsAsync(filter, userAllergies, cancellationToken);
+
+        // Relax SkinType only if fewer than 6 products match, while ALWAYS preserving Allergy Blacklist safety
+        if (products.Count < 6 && !string.IsNullOrWhiteSpace(skinId?.SkinType))
+        {
+            var fallbackFilter = new ProductFilterParams(
+                Category: "Skincare",
+                SortBy: "rating",
+                SafeForMe: true,
+                PageSize: 120);
+            (products, _) = await _productRepository.GetProductsAsync(fallbackFilter, userAllergies, cancellationToken);
+        }
 
         var productSummaries = products.Select(p => new ProductSummaryDto(
             Id: p.Id,

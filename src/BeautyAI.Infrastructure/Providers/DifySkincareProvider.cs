@@ -162,11 +162,20 @@ public partial class DifySkincareProvider : IAiSkincareProvider
         IReadOnlyList<ProductSummaryDto> products)
     {
         var lowerMsg = (userMessage ?? string.Empty).ToLowerInvariant();
-        var skinType = skinId?.SkinType
-            ?? (lowerMsg.Contains("oily") ? "Oily"
+        var skinType = !string.IsNullOrWhiteSpace(skinId?.SkinType)
+            ? skinId.SkinType
+            : (lowerMsg.Contains("oily") ? "Oily"
                 : lowerMsg.Contains("dry") ? "Dry"
                 : lowerMsg.Contains("sensitive") ? "Sensitive"
+                : lowerMsg.Contains("normal") ? "Normal"
                 : "Combination");
+
+        var concerns = skinId?.SkinConcerns is { Count: > 0 }
+            ? string.Join(", ", skinId.SkinConcerns)
+            : null;
+        var allergies = skinId?.Allergies is { Count: > 0 }
+            ? string.Join(", ", skinId.Allergies.Select(a => a.IngredientName).Where(n => !string.IsNullOrWhiteSpace(n)))
+            : null;
 
         decimal? maxBudget = null;
         var budgetMatch = BudgetRegex().Match(lowerMsg);
@@ -184,7 +193,11 @@ public partial class DifySkincareProvider : IAiSkincareProvider
 
         var candidates = products
             .Where(p => p.PriceUsd > 0)
+            .Where(p => !string.Equals(p.Department, "Tools & Brushes", StringComparison.OrdinalIgnoreCase))
+            .Where(p => !p.Name.Contains("Cotton", StringComparison.OrdinalIgnoreCase))
             .Where(p => !maxBudget.HasValue || p.PriceUsd <= maxBudget.Value)
+            .OrderByDescending(p => p.TargetSkinTypes != null && p.TargetSkinTypes.Any(st => st.Equals(skinType, StringComparison.OrdinalIgnoreCase)))
+            .ThenByDescending(p => p.Rating)
             .ToList();
 
         List<ProductSummaryDto> matching;
@@ -196,7 +209,6 @@ public partial class DifySkincareProvider : IAiSkincareProvider
                     var text = $"{p.CategoryName} {p.Name}".ToLowerInvariant();
                     return requestedKeywords.Any(kw => text.Contains(kw, StringComparison.Ordinal));
                 })
-                .OrderByDescending(p => p.Rating)
                 .Take(3)
                 .ToList();
         }
@@ -209,7 +221,6 @@ public partial class DifySkincareProvider : IAiSkincareProvider
         {
             matching = candidates
                 .Where(p => !p.CategoryName.Contains("Lip", StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(p => p.Rating)
                 .Take(3)
                 .ToList();
         }
@@ -218,13 +229,29 @@ public partial class DifySkincareProvider : IAiSkincareProvider
             ? string.Join("\n", matching.Select(p => $"• **{p.BrandName}** — {p.Name} ({p.Code}) — ${p.PriceUsd:F2}"))
             : "Explore our Skincare catalog for gentle cleansers, hydrators, and broad-spectrum SPF 30+ sunscreen.";
 
+        var skinTailoredTip = skinType.ToLowerInvariant() switch
+        {
+            "oily" => "Prioritize lightweight gel hydrators, Niacinamide, and oil-soluble BHA (Salicylic Acid) to balance sebum without stripping your barrier.",
+            "dry" => "Focus on water-binding humectants (Hyaluronic Acid, Glycerin) layered under Ceramide and Squalane creams to lock in moisture.",
+            "sensitive" => "Keep your routine minimal with fragrance-free, barrier-calming formulas (Panthenol, Centella Asiatica, Ceramides) and always patch-test first.",
+            "normal" => "Maintain barrier balance with gentle antioxidants (Vitamin C, Niacinamide), light hydration, and daily SPF 30+ protection.",
+            _ => "Balance your oily T-zone and drier cheeks using lightweight hydrating serums, Niacinamide, and non-comedogenic moisturizers."
+        };
+
+        var profileSummary = concerns != null
+            ? $"{skinType} skin · Concerns: {concerns}"
+            : $"{skinType} skin";
+        var allergyLine = allergies != null
+            ? $"\n3. **Allergy Blacklist Protected:** All recommendations below strictly exclude **{allergies}**."
+            : string.Empty;
+
         return $"""
-Hello! Based on your skincare profile ({skinType} skin), here is evidence-based skincare guidance:
+Hello! Based on your Digital Skin ID (**{profileSummary}**), here is personalized skincare guidance:
 
-1. **Foundational Barrier Care:** Use a gentle pH-balanced cleanser morning and night, followed by a moisturizer suited to {skinType} skin and daily broad-spectrum SPF 30+ sunscreen.
-2. **Active Ingredient Sequencing:** Introduce one active ingredient at a time (2–3 evenings per week) to minimize barrier irritation.
+1. **Tailored for {skinType} Skin:** {skinTailoredTip}
+2. **Active Ingredient Sequencing:** Introduce one new active at a time (2–3 evenings per week) and wear broad-spectrum SPF 30+ daily.{allergyLine}
 
-**Recommended in-stock options from BeautyAI:**
+**Recommended in-stock options matched to your Skin ID:**
 {productListStr}
 
 *Disclaimer: BeautyAI Assistant provides cosmetic skincare guidance only and is not a substitute for professional dermatological advice.*
