@@ -428,7 +428,6 @@ export default function ExpertConsult() {
       <div className="ec-hero">
         <div className="container">
           <div className="ec-hero-inner">
-            <div className="ec-hero-badge badge badge-primary">AI Powered</div>
             <h1 className="ec-hero-title display-font">
               {t('nav_consult')}
             </h1>
