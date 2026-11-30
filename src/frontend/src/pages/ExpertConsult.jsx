@@ -475,7 +475,7 @@ export default function ExpertConsult() {
           className="ec-panel"
         >
           {!authLoading && !user ? (
-            <div style={{ position: 'relative', minHeight: '360px', marginBottom: '48px' }}>
+            <div style={{ position: 'relative', minHeight: '320px', marginBottom: '48px' }}>
               <div
                 aria-hidden="true"
                 style={{
@@ -484,9 +484,10 @@ export default function ExpertConsult() {
                   opacity: 0.55,
                   pointerEvents: 'none',
                   userSelect: 'none',
+                  minHeight: '280px',
                 }}
               >
-                <div className="ec-chat-card glass-card" style={{ padding: '28px' }}>
+                <div className="ec-chat-card glass-card" style={{ padding: '28px', minHeight: '260px' }}>
                   <div style={{ fontWeight: 700, fontSize: '1.15rem', color: '#2C2018', marginBottom: '8px' }}>
                     Angela AI · Personalized Skincare Advisor
                   </div>
@@ -501,9 +502,9 @@ export default function ExpertConsult() {
                   position: 'absolute',
                   inset: 0,
                   display: 'flex',
-                  alignItems: 'center',
+                  alignItems: 'flex-start',
                   justifyContent: 'center',
-                  padding: '20px',
+                  padding: '8px 20px 24px',
                   zIndex: 10,
                 }}
               >

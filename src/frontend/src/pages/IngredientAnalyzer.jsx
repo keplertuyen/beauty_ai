@@ -713,7 +713,7 @@ export default function IngredientAnalyzer() {
 
         {/* ── AUTHENTICATION BLURRED PREVIEW GATE (Unauthenticated Users) ── */}
         {!authLoading && !user ? (
-          <div style={{ position: 'relative', marginBottom: '64px' }}>
+          <div style={{ position: 'relative', minHeight: '360px', marginTop: '16px', marginBottom: '64px' }}>
             <div
               aria-hidden="true"
               style={{
@@ -724,7 +724,7 @@ export default function IngredientAnalyzer() {
                 userSelect: 'none',
               }}
             >
-              <div className="ia-verdict-card verdict-good" style={{ marginBottom: '20px' }}>
+              <div className="ia-verdict-card verdict-good" style={{ marginBottom: '20px', minHeight: '320px' }}>
                 <div style={{ fontWeight: 700, fontSize: '1.25rem', color: '#2D5A43', marginBottom: '6px' }}>
                   Good Match For Your Personal Skin ID
                 </div>
