@@ -2,8 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Sun, Moon, Sparkles, ShieldCheck, ShoppingBag, Bookmark,
-  RotateCcw, Check, ChevronRight, DollarSign, Clock, ArrowRight,
-  ShieldAlert, Trash2, Heart
+  RotateCcw, Plus, Trash2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApp } from '../context/AppContext';
@@ -14,7 +13,7 @@ import './RoutineView.css';
 
 export default function RoutineView() {
   const navigate = useNavigate();
-  const { user, addItemToCart } = useApp();
+  const { user, addItemToCart, t } = useApp();
 
   const [skinType, setSkinType] = useState(user?.skin_type || 'Combination');
   const [budgetLevel, setBudgetLevel] = useState(user?.budget_level || 'Medium');
@@ -139,50 +138,51 @@ export default function RoutineView() {
           <p className="routine-hero-sub">
             Auto-synthesized from your Digital Skin ID. Clinically screened for 0 active ingredient conflicts, with 1-click Chat-to-Cart checkout.
           </p>
+        </div>
 
-          {/* Quick Filters */}
-          <div className="routine-filter-card glass-card">
-            <div className="routine-filter-group">
-              <label>Your Skin Type</label>
-              <div className="routine-pill-group">
-                {['Normal', 'Dry', 'Oily', 'Combination', 'Sensitive'].map(st => (
-                  <button
-                    key={st}
-                    type="button"
-                    className={`routine-pill ${skinType.toLowerCase() === st.toLowerCase() ? 'active' : ''}`}
-                    onClick={() => setSkinType(st)}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
+        {/* Quick Filters — unified full container width */}
+        <div className="routine-filter-card glass-card">
+          <div className="routine-filter-group">
+            <label>{t('routine_skin_type_label')}</label>
+            <div className="routine-pill-group">
+              {['Normal', 'Dry', 'Oily', 'Combination', 'Sensitive'].map(st => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`routine-pill ${skinType.toLowerCase() === st.toLowerCase() ? 'active' : ''}`}
+                  onClick={() => setSkinType(st)}
+                >
+                  {st}
+                </button>
+              ))}
             </div>
-
-            <div className="routine-filter-group">
-              <label>Budget Preference</label>
-              <div className="routine-pill-group">
-                {['Low', 'Medium', 'High'].map(bg => (
-                  <button
-                    key={bg}
-                    type="button"
-                    className={`routine-pill ${budgetLevel.toLowerCase() === bg.toLowerCase() ? 'active' : ''}`}
-                    onClick={() => setBudgetLevel(bg)}
-                  >
-                    {bg === 'Low' ? '$ Economy' : bg === 'Medium' ? '$$ Balanced' : '$$$ Luxury'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              className="btn btn-primary routine-generate-btn"
-              onClick={handleGenerate}
-              disabled={loading}
-            >
-              <RotateCcw size={16} className={loading ? 'animate-spin' : ''} />
-              <span>{loading ? 'Synthesizing...' : 'Regenerate Routine'}</span>
-            </button>
           </div>
+
+          <div className="routine-filter-group">
+            <label>{t('routine_budget_label')}</label>
+            <div className="routine-pill-group">
+              {['Low', 'Medium', 'High'].map(bg => (
+                <button
+                  key={bg}
+                  type="button"
+                  className={`routine-pill ${budgetLevel.toLowerCase() === bg.toLowerCase() ? 'active' : ''}`}
+                  onClick={() => setBudgetLevel(bg)}
+                >
+                  {bg === 'Low' ? t('routine_budget_low') : bg === 'Medium' ? t('routine_budget_medium') : t('routine_budget_high')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary routine-generate-btn"
+            onClick={handleGenerate}
+            disabled={loading}
+          >
+            <RotateCcw size={16} className={loading ? 'animate-spin' : ''} />
+            <span>{loading ? t('routine_synthesizing') : t('routine_regenerate_btn')}</span>
+          </button>
         </div>
 
         {/* Safety & Conflict Banner */}
@@ -235,28 +235,35 @@ export default function RoutineView() {
             {/* AM ROUTINE */}
             <div className="routine-column-card glass-card animate-fadeIn">
               <div className="routine-column-header am-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <Sun size={24} color="#D97706" />
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#92400E' }}>
-                      Morning Routine (AM)
+                <div className="routine-col-heading">
+                  <Sun size={22} color="#D97706" className="routine-col-icon" />
+                  <div className="routine-col-heading-text">
+                    <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#92400E' }}>
+                      {t('routine_am_title')}
                     </h3>
-                    <span style={{ fontSize: '0.8rem', color: '#B45309' }}>
-                      Gentle Cleanse, Antioxidant Defense & Broad-Spectrum UV Protection
+                    <span className="routine-col-subtitle" style={{ color: '#B45309' }}>
+                      {t('routine_am_subtitle')}
                     </span>
                   </div>
                 </div>
-                <span className="routine-step-count">{routineResult.amRoutine?.length || 0} Steps</span>
+                <span className="routine-step-count">
+                  {t('routine_steps_count').replace('{count}', String(routineResult.amRoutine?.length || 0))}
+                </span>
               </div>
 
               <div className="routine-steps-list">
                 {routineResult.detailedSteps?.filter(s => s.timing === 'AM').map((step, idx) => (
-                  <div key={idx} className="routine-step-item">
-                    <div className="step-num-badge">Step {step.stepOrder}</div>
+                  <div
+                    key={idx}
+                    className="routine-step-item"
+                    aria-label={`${t('routine_am_title')} — ${t('routine_step_label').replace('{order}', String(step.stepOrder))}: ${step.stepName}`}
+                  >
+                    <div className="step-num-badge">
+                      {t('routine_step_label').replace('{order}', String(step.stepOrder))}
+                    </div>
                     <div className="step-content">
                       <div className="step-title-row">
                         <span className="step-name">{step.stepName}</span>
-                        <span className="step-timing-badge">AM</span>
                       </div>
                       <p className="step-desc">{step.description}</p>
                       {step.product && (
@@ -270,19 +277,22 @@ export default function RoutineView() {
                             />
                             <div className="step-prod-info">
                               <span className="step-prod-brand">{step.product.brandName}</span>
-                              <span className="step-prod-name">{step.product.name}</span>
+                              <span className="step-prod-name" title={step.product.name}>{step.product.name}</span>
                               <span className="step-prod-price">${step.product.priceUsd?.toFixed(2)}</span>
                             </div>
                           </Link>
                           <button
                             type="button"
                             className="btn btn-sm btn-secondary step-cart-btn"
+                            aria-label={t('routine_add_item_aria').replace('{name}', step.product.name)}
+                            title={t('routine_add_item_aria').replace('{name}', step.product.name)}
                             onClick={() => {
                               addItemToCart(step.product, 1);
-                              toast.success(`Added ${step.product.name}`);
+                              toast.success(t('routine_toast_added_one').replace('{name}', step.product.name));
                             }}
                           >
-                            <ShoppingBag size={14} />
+                            <Plus size={14} aria-hidden="true" />
+                            <span className="step-cart-label">{t('routine_add_btn')}</span>
                           </button>
                         </div>
                       )}
@@ -295,28 +305,35 @@ export default function RoutineView() {
             {/* PM ROUTINE */}
             <div className="routine-column-card glass-card animate-fadeIn">
               <div className="routine-column-header pm-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <Moon size={24} color="#6366F1" />
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#3730A3' }}>
-                      Night Routine (PM)
+                <div className="routine-col-heading">
+                  <Moon size={22} color="#6366F1" className="routine-col-icon" />
+                  <div className="routine-col-heading-text">
+                    <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#3730A3' }}>
+                      {t('routine_pm_title')}
                     </h3>
-                    <span style={{ fontSize: '0.8rem', color: '#4F46E5' }}>
-                      Double Cleanse, Targeted Actives & Nighttime Barrier Recovery
+                    <span className="routine-col-subtitle" style={{ color: '#4F46E5' }}>
+                      {t('routine_pm_subtitle')}
                     </span>
                   </div>
                 </div>
-                <span className="routine-step-count">{routineResult.pmRoutine?.length || 0} Steps</span>
+                <span className="routine-step-count">
+                  {t('routine_steps_count').replace('{count}', String(routineResult.pmRoutine?.length || 0))}
+                </span>
               </div>
 
               <div className="routine-steps-list">
                 {routineResult.detailedSteps?.filter(s => s.timing === 'PM').map((step, idx) => (
-                  <div key={idx} className="routine-step-item">
-                    <div className="step-num-badge pm-step-num">Step {step.stepOrder}</div>
+                  <div
+                    key={idx}
+                    className="routine-step-item"
+                    aria-label={`${t('routine_pm_title')} — ${t('routine_step_label').replace('{order}', String(step.stepOrder))}: ${step.stepName}`}
+                  >
+                    <div className="step-num-badge pm-step-num">
+                      {t('routine_step_label').replace('{order}', String(step.stepOrder))}
+                    </div>
                     <div className="step-content">
                       <div className="step-title-row">
                         <span className="step-name">{step.stepName}</span>
-                        <span className="step-timing-badge pm-badge">PM</span>
                       </div>
                       <p className="step-desc">{step.description}</p>
                       {step.product && (
@@ -330,19 +347,22 @@ export default function RoutineView() {
                             />
                             <div className="step-prod-info">
                               <span className="step-prod-brand">{step.product.brandName}</span>
-                              <span className="step-prod-name">{step.product.name}</span>
+                              <span className="step-prod-name" title={step.product.name}>{step.product.name}</span>
                               <span className="step-prod-price">${step.product.priceUsd?.toFixed(2)}</span>
                             </div>
                           </Link>
                           <button
                             type="button"
                             className="btn btn-sm btn-secondary step-cart-btn"
+                            aria-label={t('routine_add_item_aria').replace('{name}', step.product.name)}
+                            title={t('routine_add_item_aria').replace('{name}', step.product.name)}
                             onClick={() => {
                               addItemToCart(step.product, 1);
-                              toast.success(`Added ${step.product.name}`);
+                              toast.success(t('routine_toast_added_one').replace('{name}', step.product.name));
                             }}
                           >
-                            <ShoppingBag size={14} />
+                            <Plus size={14} aria-hidden="true" />
+                            <span className="step-cart-label">{t('routine_add_btn')}</span>
                           </button>
                         </div>
                       )}
