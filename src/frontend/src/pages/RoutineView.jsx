@@ -47,7 +47,7 @@ export default function RoutineView() {
         budgetLevel
       });
       setRoutineResult(res.data);
-      toast.success(t('routine_toast_ready'));
+      toast.success(t('routine_toast_ready'), { id: 'routine-ready' });
     } catch (err) {
       toast.error(err.response?.data?.message || t('routine_toast_generate_failed'));
     } finally {
