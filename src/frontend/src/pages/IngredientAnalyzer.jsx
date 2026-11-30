@@ -351,6 +351,7 @@ export default function IngredientAnalyzer() {
     : urlProductName || '';
 
   const [inputText, setInputText] = useState(urlIngredients);
+  const [inputError, setInputError] = useState('');
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [activeTab, setActiveTab] = useState('analysis');
@@ -404,6 +405,7 @@ export default function IngredientAnalyzer() {
         meta.targetArea
       );
       setLoading(true);
+      setInputError('');
       setShowFullInci(false);
       try {
         const res = await analyzeIngredients({
@@ -425,6 +427,9 @@ export default function IngredientAnalyzer() {
           err.response?.data?.message ||
           err.response?.data?.detail ||
           'Could not analyze formula. Please check your connection and try again.';
+        setResults(null);
+        setInputError(msg);
+        setIsInputExpanded(true);
         toast.error(msg);
       } finally {
         setLoading(false);
@@ -911,9 +916,32 @@ export default function IngredientAnalyzer() {
                         className="ia-textarea form-textarea"
                         placeholder="Paste the product's ingredient list separated by commas (e.g., Water, Glycerin, Niacinamide, Sodium Hyaluronate, Squalane...)"
                         value={inputText}
-                        onChange={(e) => setInputText(e.target.value)}
+                        onChange={(e) => {
+                          setInputText(e.target.value);
+                          if (inputError) setInputError('');
+                        }}
                         rows={4}
                       />
+                      {inputError && (
+                        <div
+                          role="alert"
+                          style={{
+                            marginTop: '10px',
+                            padding: '10px 14px',
+                            borderRadius: '10px',
+                            background: '#FEF2F2',
+                            border: '1px solid #FECACA',
+                            color: '#B91C1C',
+                            fontSize: '0.88rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                          }}
+                        >
+                          <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                          <span>{inputError}</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="ia-action-bar">

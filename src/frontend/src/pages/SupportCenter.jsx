@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getFAQ, submitContact } from '../services/api';
 import { useApp } from '../context/AppContext';
 import toast from 'react-hot-toast';
-import { HelpCircle, ChevronDown, ChevronUp, Mail, Phone, MapPin, Send } from 'lucide-react';
+import { HelpCircle, ChevronDown, ChevronUp, Mail, Phone, Send } from 'lucide-react';
 import './SupportCenter.css';
 
 export default function SupportCenter() {
@@ -88,16 +88,12 @@ export default function SupportCenter() {
               <h3 className="sc-contact-heading">{t('sc_contact_title')}</h3>
               <div className="sc-contact-items">
                 <div className="sc-contact-item">
-                  <MapPin size={18} color="var(--primary-light)" />
-                  <span>{t('footer_contact_address')}</span>
-                </div>
-                <div className="sc-contact-item">
                   <Phone size={18} color="var(--primary-light)" />
-                  <span>+84 123 456 789</span>
+                  <a href="tel:+84326073135" style={{ color: 'inherit', textDecoration: 'none' }}>0326 073 135</a>
                 </div>
                 <div className="sc-contact-item">
                   <Mail size={18} color="var(--primary-light)" />
-                  <span>support@beautyai.vn</span>
+                  <a href="mailto:uyenhdt2712@gmail.com" style={{ color: 'inherit', textDecoration: 'none' }}>uyenhdt2712@gmail.com</a>
                 </div>
               </div>
             </div>

@@ -43,7 +43,8 @@ public record FormulaBreakdownResult(
     string? FragranceDisclosure,
     int TotalIngredientsCount,
     IReadOnlyList<string> RawInciTokens,
-    IReadOnlyList<string>? MayContainTokens = null
+    IReadOnlyList<string>? MayContainTokens = null,
+    IReadOnlyList<string>? UnrecognizedTokens = null
 );
 
 public record IngredientKnowledgeEntry(
@@ -55,7 +56,8 @@ public record IngredientKnowledgeEntry(
     string ScentTier, // "None", "GentleBotanical", "SensoryEssentialOil", "SyntheticOrEuAllergen"
     int ComedogenicRating,
     int IrritationRating,
-    bool IsHeroCandidate
+    bool IsHeroCandidate,
+    bool IsRecognized = true
 );
 
 /// <summary>
@@ -823,7 +825,23 @@ public static class CosmeticKnowledgeBase
             );
         }
 
-        // Default: Emollient, Texture, Film Former or Carrier Base
+        // Default: Emollient, Texture, Film Former or Carrier Base (ONLY if known in DB or matches valid INCI nomenclature)
+        if (dbIngredient == null && !IsLikelyValidInciToken(lower))
+        {
+            return new IngredientKnowledgeEntry(
+                CommonName: clean,
+                RoleBucket: "Unrecognized",
+                RoleLabel: "Unrecognized Entry",
+                Explanation: "Does not match a recognized cosmetic INCI ingredient.",
+                Benefits: Array.Empty<string>(),
+                ScentTier: "None",
+                ComedogenicRating: 0,
+                IrritationRating: 0,
+                IsHeroCandidate: false,
+                IsRecognized: false
+            );
+        }
+
         var isGenericBaseDesc = string.IsNullOrWhiteSpace(dbIngredient?.Description) ||
                                 dbIngredient!.Description.Contains("Formulation stabilizing", StringComparison.OrdinalIgnoreCase);
         return new IngredientKnowledgeEntry(
@@ -837,8 +855,60 @@ public static class CosmeticKnowledgeBase
             ScentTier: "None",
             ComedogenicRating: dbIngredient?.ComedogenicRating ?? 0,
             IrritationRating: dbIngredient?.IrritationRating ?? 0,
-            IsHeroCandidate: dbIngredient?.IsActiveIngredient ?? false
+            IsHeroCandidate: dbIngredient?.IsActiveIngredient ?? false,
+            IsRecognized: true
         );
+    }
+
+    private static readonly string[] ValidInciPatternTerms =
+    {
+        "water", "aqua", "eau", "glycol", "glycer", "dimethicone", "siloxane", "methicone",
+        "peg-", "ppg-", "copolymer", "crosspolymer", "polymer", "acrylate", "carbomer",
+        "stearate", "palmitate", "oleate", "myristate", "laurate", "caprate", "caprylate",
+        "glucoside", "sulfate", "sulphate", "isethionate", "betaine", "taurate", "sarcosinate",
+        "hydroxide", "chloride", "oxide", "citrate", "lactate", "phosphate", "carbonate",
+        "triglyceride", "glyceride", "ester", "alcohol", "acid", "oil", "extract", "butter",
+        "wax", "silica", "mica", "talc", "kaolin", "clay", "starch", "cellulose", "gum",
+        "lecithin", "urea", "allantoin", "bisabolol", "cholesterol", "squalane", "squalene",
+        "lanolin", "petrolatum", "paraffin", "zinc", "titanium", "iron", "tocopheryl",
+        "ascorbyl", "retinyl", "niacin", "biotin", "caffeine", "menthol", "camphor",
+        "panthenol", "sorbitol", "xylitol", "mannitol", "trehalose", "betaine", "proline",
+        "arginine", "lysine", "glycine", "alanine", "serine", "collagen", "elastin",
+        "keratin", "silk", "honey", "mel", "propolis", "aloe", "chamomilla", "calendula",
+        "camellia", "lavandula", "rosmarinus", "citrus", "rosa", "simmondsia", "butyrospermum",
+        "helianthus", "prunus", "vitis", "olea", "cocos", "argania", "persea", "macadamia",
+        "ricinus", "brassica", "oryza", "avena", "triticum", "zea", "solanum", "cucumis",
+        "punica", "vaccinium", "rubus", "fragaria", "malus", "pyrus", "mangifera", "carica",
+        "sodium", "potassium", "magnesium", "calcium", "aluminum", "ammonium", "copper",
+        "manganese", "selenium", "silver", "gold", "platinum", "diamond", "pearl",
+        "phenoxyethanol", "caprylyl", "ethylhexyl", "octyldodecanol", "isododecane",
+        "isohexadecane", "cyclopentasiloxane", "cyclohexasiloxane", "polysorbate", "sorbitan",
+        "cetearyl", "cetyl", "stearyl", "behenyl", "myristyl", "lauryl", "oleyl", "decyl",
+        "coco-", "laureth", "ceteareth", "steareth", "oleth", "trideceth", "poloxamer",
+        "propanediol", "butanediol", "pentanediol", "hexanediol", "capryloyl", "undecylenoyl",
+        "parfum", "fragrance", "aroma", "flavor", "limonene", "linalool", "citral", "geraniol",
+        "citronellol", "eugenol", "coumarin", "farnesol", "benzyl", "cinnamal", "salicylate",
+        "retinol", "bakuchiol", "arbutin", "kojic", "tranexamic", "azelaic", "salicylic",
+        "glycolic", "lactic", "mandelic", "malic", "tartaric", "citric", "gluconolactone",
+        "lactobionic", "ferulic", "resveratrol", "astaxanthin", "ubiquinone", "coenzyme",
+        "adenosine", "madecassoside", "asiaticoside", "ectoin", "beta-glucan", "inulin",
+        "saccharide", "isomerate", "erythritol", "dipotassium", "glycyrrhizate", "licorice",
+        "bha", "aha", "pha", "spf", "avobenzone", "octinoxate", "octocrylene", "homosalate",
+        "octisalate", "oxybenzone", "tinosorb", "uvinul", "mexoryl", "ensulizole"
+    };
+
+    private static bool IsLikelyValidInciToken(string lower)
+    {
+        if (string.IsNullOrWhiteSpace(lower) || lower.Length < 2)
+            return false;
+
+        foreach (var term in ValidInciPatternTerms)
+        {
+            if (lower.Contains(term, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -967,15 +1037,22 @@ public static class CosmeticKnowledgeBase
             }
         }
 
+        var recognizedItems = analyzedItems.Where(x => x.Entry.IsRecognized).ToList();
+        var unrecognizedTokens = analyzedItems
+            .Where(x => !x.Entry.IsRecognized)
+            .Select(x => x.Token)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         // Select 3-6 Key Ingredients (Featured in product name first, then HeroCandidates, then top conditioning/hydrating/base items)
-        var keyCandidates = analyzedItems
+        var keyCandidates = recognizedItems
             .Where(x => x.FeaturedInName || x.Entry.IsHeroCandidate)
             .OrderByDescending(x => x.FeaturedInName)
             .ToList();
 
         if (keyCandidates.Count < 4)
         {
-            var extras = analyzedItems
+            var extras = recognizedItems
                 .Except(keyCandidates)
                 .Where(x => x.Entry.RoleBucket != "PreservativeStability" && x.Entry.RoleBucket != "PigmentColorant")
                 .Take(4 - keyCandidates.Count);
@@ -1017,8 +1094,18 @@ public static class CosmeticKnowledgeBase
             skinProfile
         );
 
+        if (unrecognizedTokens.Count > 0 && recognizedItems.Count > 0)
+        {
+            cautions.Add(new FormulaCautionItem(
+                Type: "info",
+                Title: "Unrecognized Entries Skipped",
+                Message: "Some entries did not match known cosmetic INCI names and were excluded from suitability scoring. Please check spelling.",
+                IngredientsInvolved: unrecognizedTokens
+            ));
+        }
+
         // Ensure default category benefits if few active benefits were found
-        if (benefitsSet.Count == 0)
+        if (benefitsSet.Count == 0 && recognizedItems.Count > 0)
         {
             benefitsSet.AddRange(GetDefaultCategoryBenefits(department, targetArea));
         }
@@ -1040,7 +1127,7 @@ public static class CosmeticKnowledgeBase
             VerdictReason: verdictReason,
             HasAllergyWarning: allergyMatches.Count > 0,
             AllergyMatches: allergyMatches,
-            HasIngredients: true,
+            HasIngredients: recognizedItems.Count > 0,
             IsNonCosmeticTool: false,
             TargetArea: targetArea,
             BenefitsTitle: GetBenefitsTitle(department, targetArea),
@@ -1049,9 +1136,10 @@ public static class CosmeticKnowledgeBase
             FunctionalGroups: functionalGroups,
             Cautions: cautions,
             FragranceDisclosure: fragranceDisclosure,
-            TotalIngredientsCount: rawTokens.Count,
+            TotalIngredientsCount: recognizedItems.Count,
             RawInciTokens: rawTokens,
-            MayContainTokens: mayContainTokens
+            MayContainTokens: mayContainTokens,
+            UnrecognizedTokens: unrecognizedTokens
         );
     }
 

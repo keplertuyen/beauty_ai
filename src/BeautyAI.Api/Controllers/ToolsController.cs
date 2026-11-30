@@ -33,8 +33,15 @@ public class ToolsController : ControllerBase
         }
 
         var userId = GetCurrentUserId();
-        var result = await _toolsService.AnalyzeInciAsync(request, userId, cancellationToken);
-        return Ok(result);
+        try
+        {
+            var result = await _toolsService.AnalyzeInciAsync(request, userId, cancellationToken);
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     /// <summary>

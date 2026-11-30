@@ -71,6 +71,12 @@ public class ToolsService : IToolsService
             dbIngredientMap: dbMap
         );
 
+        if (!breakdown.IsNonCosmeticTool && !breakdown.HasIngredients)
+        {
+            throw new ArgumentException(
+                "No valid cosmetic INCI ingredients were recognized. Please enter valid INCI names separated by commas (e.g., Water, Glycerin, Niacinamide).");
+        }
+
         // Combination Warnings (12 clinical conflict rules) — ONLY relevant for Face Skincare
         var combinationWarnings = new List<CombinationWarningDto>();
         if (breakdown.TargetArea == "face" &&
