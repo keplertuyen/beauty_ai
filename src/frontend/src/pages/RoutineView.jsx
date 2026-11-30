@@ -15,8 +15,12 @@ export default function RoutineView() {
   const navigate = useNavigate();
   const { user, addItemToCart, t } = useApp();
 
-  const [skinType, setSkinType] = useState(user?.skin_type || 'Combination');
-  const [budgetLevel, setBudgetLevel] = useState(user?.budget_level || 'Medium');
+  const [skinType, setSkinType] = useState(
+    user?.skin_type || user?.skinProfile?.skinType || user?.skinProfile?.skin_type || 'Normal'
+  );
+  const [budgetLevel, setBudgetLevel] = useState(
+    user?.budget_level || user?.skinProfile?.budgetLevel || user?.skinProfile?.budget_level || 'Medium'
+  );
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [routineResult, setRoutineResult] = useState(null);

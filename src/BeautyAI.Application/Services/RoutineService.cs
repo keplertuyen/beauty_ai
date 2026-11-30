@@ -30,7 +30,7 @@ public class RoutineService : IRoutineService
         GenerateRoutineRequest request,
         CancellationToken cancellationToken = default)
     {
-        string skinType = "Combination";
+        string skinType = "Normal";
         string budgetLevel = "Medium";
         List<string> concerns = new();
         List<string> userAllergies = new();
@@ -73,6 +73,8 @@ public class RoutineService : IRoutineService
         var (allProducts, _) = await _productRepository.GetProductsAsync(catalogFilter, userAllergies, cancellationToken);
 
         var skincareProducts = allProducts.Where(p =>
+            !string.Equals(p.Department, "Tools & Brushes", StringComparison.OrdinalIgnoreCase) &&
+            !IsNonLiquidAccessory(p) &&
             !string.IsNullOrWhiteSpace(p.Category?.Name) &&
             (p.Category.Name.Contains("Clean", StringComparison.OrdinalIgnoreCase) ||
              p.Category.Name.Contains("Toner", StringComparison.OrdinalIgnoreCase) ||
@@ -250,6 +252,18 @@ public class RoutineService : IRoutineService
         CancellationToken cancellationToken = default)
     {
         return await _routineRepository.DeleteAsync(routineId, userId, cancellationToken);
+    }
+
+    private static bool IsNonLiquidAccessory(Product p)
+    {
+        var name = (p.Name ?? string.Empty).ToLowerInvariant();
+        return name.Contains("cotton", StringComparison.Ordinal) ||
+               name.Contains("sponge", StringComparison.Ordinal) ||
+               name.Contains("brush", StringComparison.Ordinal) ||
+               name.Contains("towel", StringComparison.Ordinal) ||
+               name.Contains("cloth", StringComparison.Ordinal) ||
+               name.Contains("puff", StringComparison.Ordinal) ||
+               name.Contains("headband", StringComparison.Ordinal);
     }
 
     private static bool IsExfoliantOrEnzyme(Product p)
