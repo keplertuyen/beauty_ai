@@ -87,4 +87,23 @@ public class InciInputValidationTests
         Assert.Equal(6, breakdown.TotalIngredientsCount);
         Assert.Empty(breakdown.UnrecognizedTokens ?? Array.Empty<string>());
     }
+
+    [Theory]
+    [InlineData("Niacinamin", "Niacinamide")]
+    [InlineData("Retinoll", "Retinol")]
+    [InlineData("Salycilic Acid", "Salicylic Acid")]
+    public async Task AnalyzeInciAsync_MinorSpellingTypo_AutoCorrectsToStandardInci(string typo, string expectedInci)
+    {
+        var service = new ToolsService(new StubToolRepository(), new StubSkinProfileRepository());
+        var request = new InciAnalysisRequest(IngredientsText: typo);
+
+        var result = await service.AnalyzeInciAsync(request);
+
+        Assert.Equal(1, result.TotalIngredientsCount);
+        Assert.Contains(result.KeyIngredients, k => k.InciName.Equals(expectedInci, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(result.KeyIngredients, k => k.RoleLabel == "Texture & Carrier Base");
+        Assert.Contains(result.Cautions, c =>
+            c.Title == "Auto-Corrected INCI Spelling" &&
+            c.IngredientsInvolved.Any(s => s.Contains(typo, StringComparison.OrdinalIgnoreCase) && s.Contains(expectedInci, StringComparison.OrdinalIgnoreCase)));
+    }
 }

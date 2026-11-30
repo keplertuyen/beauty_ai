@@ -911,6 +911,124 @@ public static class CosmeticKnowledgeBase
         return false;
     }
 
+    private static bool TryAutoCorrectInciToken(
+        string rawToken,
+        IReadOnlyDictionary<string, Ingredient>? dbIngredientMap,
+        out string correctedToken)
+    {
+        correctedToken = rawToken;
+        var clean = rawToken.Trim();
+        var lower = clean.ToLowerInvariant();
+        var noParens = Regex.Replace(lower, @"\(.*?\)", "").Trim();
+
+        if (noParens.Length < 5)
+            return false;
+
+        // Already an exact match in curated catalog or database
+        if (Catalog.ContainsKey(lower) || Catalog.ContainsKey(noParens))
+            return false;
+
+        if (dbIngredientMap != null && (dbIngredientMap.ContainsKey(lower) || dbIngredientMap.ContainsKey(noParens)))
+            return false;
+
+        // Already a multi-word derivative containing a known curated ingredient (e.g. "sodium hyaluronate crosspolymer")
+        if (noParens.Contains(' '))
+        {
+            foreach (var key in Catalog.Keys)
+            {
+                if (key.Length >= 5 && noParens.Contains(key, StringComparison.Ordinal))
+                    return false;
+            }
+        }
+
+        int maxDist = noParens.Length <= 7 ? 1 : 2;
+        string? bestKey = null;
+        int bestDist = int.MaxValue;
+        double bestSim = 0.0;
+
+        // 1. Search curated Catalog first (highest precision)
+        foreach (var candidate in Catalog.Keys)
+        {
+            if (candidate.Length < 5 || Math.Abs(candidate.Length - noParens.Length) > maxDist)
+                continue;
+
+            int dist = ComputeLevenshteinDistance(noParens, candidate, maxDist);
+            if (dist <= maxDist)
+            {
+                double sim = 1.0 - (double)dist / Math.Max(noParens.Length, candidate.Length);
+                if (sim >= 0.75 && (dist < bestDist || (dist == bestDist && sim > bestSim)))
+                {
+                    bestDist = dist;
+                    bestSim = sim;
+                    bestKey = candidate;
+                }
+            }
+        }
+
+        // 2. Fallback to DB ingredient names if not found in curated Catalog
+        if (bestKey == null && dbIngredientMap != null)
+        {
+            foreach (var kvp in dbIngredientMap)
+            {
+                var candidate = kvp.Key;
+                if (candidate.Length < 5 || Math.Abs(candidate.Length - noParens.Length) > maxDist)
+                    continue;
+
+                int dist = ComputeLevenshteinDistance(noParens, candidate, maxDist);
+                if (dist <= maxDist)
+                {
+                    double sim = 1.0 - (double)dist / Math.Max(noParens.Length, candidate.Length);
+                    if (sim >= 0.80 && (dist < bestDist || (dist == bestDist && sim > bestSim)))
+                    {
+                        bestDist = dist;
+                        bestSim = sim;
+                        bestKey = kvp.Value.InciName;
+                    }
+                }
+            }
+        }
+
+        if (bestKey == null)
+            return false;
+
+        correctedToken = FormatFriendlyBotanicalName(bestKey);
+        return !string.Equals(correctedToken, clean, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int ComputeLevenshteinDistance(string s, string t, int maxAllowed)
+    {
+        int n = s.Length;
+        int m = t.Length;
+        if (Math.Abs(n - m) > maxAllowed)
+            return maxAllowed + 1;
+
+        var prev = new int[m + 1];
+        var curr = new int[m + 1];
+        for (int j = 0; j <= m; j++)
+            prev[j] = j;
+
+        for (int i = 1; i <= n; i++)
+        {
+            curr[0] = i;
+            int rowMin = curr[0];
+            for (int j = 1; j <= m; j++)
+            {
+                int cost = s[i - 1] == t[j - 1] ? 0 : 1;
+                int val = Math.Min(Math.Min(prev[j] + 1, curr[j - 1] + 1), prev[j - 1] + cost);
+                curr[j] = val;
+                if (val < rowMin)
+                    rowMin = val;
+            }
+
+            if (rowMin > maxAllowed)
+                return maxAllowed + 1;
+
+            (prev, curr) = (curr, prev);
+        }
+
+        return prev[m];
+    }
+
     /// <summary>
     /// Builds the unified 3-Tier Progressive Disclosure breakdown and Suitability Verdict
     /// used across both PDP and Ingredient Analyzer.
@@ -980,7 +1098,23 @@ public static class CosmeticKnowledgeBase
             );
         }
 
-        var (rawTokens, mayContainTokens) = SplitInciWithMayContain(cleanedRaw);
+        var (parsedRawTokens, mayContainTokens) = SplitInciWithMayContain(cleanedRaw);
+        var autoCorrections = new List<string>();
+        var rawTokens = new List<string>(parsedRawTokens.Count);
+
+        foreach (var origToken in parsedRawTokens)
+        {
+            if (TryAutoCorrectInciToken(origToken, dbIngredientMap, out var correctedToken))
+            {
+                autoCorrections.Add($"{origToken} → {correctedToken}");
+                rawTokens.Add(correctedToken);
+            }
+            else
+            {
+                rawTokens.Add(origToken);
+            }
+        }
+
         var prodNameLower = (productName ?? "").ToLowerInvariant();
 
         var allergyMatches = new List<string>();
@@ -1093,6 +1227,16 @@ public static class CosmeticKnowledgeBase
             targetArea,
             skinProfile
         );
+
+        if (autoCorrections.Count > 0)
+        {
+            cautions.Add(new FormulaCautionItem(
+                Type: "info",
+                Title: "Auto-Corrected INCI Spelling",
+                Message: "Minor spelling typos were automatically matched to standard INCI names for accurate analysis.",
+                IngredientsInvolved: autoCorrections
+            ));
+        }
 
         if (unrecognizedTokens.Count > 0 && recognizedItems.Count > 0)
         {
