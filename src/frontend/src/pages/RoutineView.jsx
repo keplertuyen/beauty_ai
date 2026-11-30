@@ -23,10 +23,16 @@ export default function RoutineView() {
   const [savedRoutines, setSavedRoutines] = useState([]);
   const [loadingSaved, setLoadingSaved] = useState(false);
 
+  const hasUserSkinId = Boolean(
+    user && (user.skin_type || user.skinProfile?.skinType || user.skinProfile?.skin_type)
+  );
+
   // Sync user defaults when user logs in
   useEffect(() => {
-    if (user?.skin_type) setSkinType(user.skin_type);
-    if (user?.budget_level) setBudgetLevel(user.budget_level);
+    const resolvedSkin = user?.skin_type || user?.skinProfile?.skinType || user?.skinProfile?.skin_type;
+    const resolvedBudget = user?.budget_level || user?.skinProfile?.budgetLevel || user?.skinProfile?.budget_level;
+    if (resolvedSkin) setSkinType(resolvedSkin);
+    if (resolvedBudget) setBudgetLevel(resolvedBudget);
   }, [user]);
 
   const handleGenerate = useCallback(async () => {
@@ -37,9 +43,9 @@ export default function RoutineView() {
         budgetLevel
       });
       setRoutineResult(res.data);
-      toast.success('Your skincare routine is ready!');
+      toast.success(t('routine_toast_ready'));
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to generate routine');
+      toast.error(err.response?.data?.message || t('routine_toast_generate_failed'));
     } finally {
       setLoading(false);
     }
@@ -82,12 +88,12 @@ export default function RoutineView() {
     });
 
     unique.forEach(p => addItemToCart(p, 1));
-    toast.success(`Added all ${unique.length} routine products to your cart!`);
+    toast.success(t('routine_toast_added_all').replace('{count}', String(unique.length)));
   };
 
   const handleSaveRoutine = async () => {
     if (!user) {
-      toast.error('Please log in to save your routine');
+      toast.error(t('routine_toast_login_to_save'));
       window.dispatchEvent(new CustomEvent('open-auth-modal'));
       return;
     }
@@ -102,12 +108,12 @@ export default function RoutineView() {
         routineName: `${skinType} Skincare Routine (${budgetLevel} Tier)`,
         routineType: 'Morning',
         productIds: ids,
-        notes: `Generated from Digital Skin ID. Total $${routineResult.totalCostUsd}`
+        notes: `Generated routine (${skinType}, ${budgetLevel}). Total $${routineResult.totalCostUsd}`
       });
-      toast.success('Routine saved to your profile!');
+      toast.success(t('routine_toast_saved'));
       loadSaved();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to save routine');
+      toast.error(err.response?.data?.message || t('routine_toast_save_failed'));
     } finally {
       setSaving(false);
     }
@@ -116,12 +122,17 @@ export default function RoutineView() {
   const handleDeleteSaved = async (id) => {
     try {
       await deleteRoutine(id);
-      toast.success('Routine removed');
+      toast.success(t('routine_toast_removed'));
       loadSaved();
     } catch {
-      toast.error('Failed to delete routine');
+      toast.error(t('routine_toast_delete_failed'));
     }
   };
+
+  const amSteps = routineResult?.detailedSteps?.filter(s => s.timing === 'AM') || [];
+  const pmSteps = routineResult?.detailedSteps?.filter(s => s.timing === 'PM') || [];
+  const amProductIds = new Set(amSteps.map(s => s.product?.id).filter(Boolean));
+  const hasSharedAmPmProducts = pmSteps.some(s => s.product?.id && amProductIds.has(s.product.id));
 
   return (
     <div className="routine-view-page">
@@ -130,13 +141,25 @@ export default function RoutineView() {
         <div className="routine-hero">
           <div className="routine-hero-badge">
             <Sparkles size={16} />
-            <span>AI Routine Builder & Chat-to-Cart</span>
+            <span>{t('routine_badge')}</span>
           </div>
           <h1 className="routine-hero-title">
-            Personalized Science-Backed Skincare Routine
+            {t('routine_title')}
           </h1>
           <p className="routine-hero-sub">
-            Auto-synthesized from your Digital Skin ID. Clinically screened for 0 active ingredient conflicts, with 1-click Chat-to-Cart checkout.
+            {hasUserSkinId ? t('routine_sub_skin_id') : t('routine_sub_guest')}
+            {!user && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="routine-guest-signin-link"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-auth-modal'))}
+                >
+                  {t('routine_guest_signin_cta')}
+                </button>
+              </>
+            )}
           </p>
         </div>
 
@@ -187,46 +210,54 @@ export default function RoutineView() {
 
         {/* Safety & Conflict Banner */}
         {routineResult && (
-          <div className="routine-safety-banner animate-fadeIn">
-            <div className="safety-badge-left">
-              <ShieldCheck size={24} className="safety-banner-icon" />
-              <div className="safety-banner-copy">
-                <h4 className="safety-banner-title">
-                  {routineResult.internalConflicts?.length === 0
-                    ? 'Zero Active Ingredient Conflicts Detected'
-                    : 'Active Ingredient Interactions Detected'}
-                </h4>
-                <p className="safety-banner-desc">
-                  {routineResult.internalConflicts?.length === 0
-                    ? 'AM & PM steps are scientifically sequenced (Retinoids at night, Vitamin C in morning) for maximum absorption without irritation.'
-                    : 'The system has segregated steps into separate routines to safeguard your skin barrier.'}
-                </p>
+          <>
+            <div className="routine-safety-banner animate-fadeIn">
+              <div className="safety-badge-left">
+                <ShieldCheck size={24} className="safety-banner-icon" />
+                <div className="safety-banner-copy">
+                  <h4 className="safety-banner-title">
+                    {routineResult.internalConflicts?.length === 0
+                      ? t('routine_conflicts_none_title')
+                      : t('routine_conflicts_found_title')}
+                  </h4>
+                  <p className="safety-banner-desc">
+                    {routineResult.internalConflicts?.length === 0
+                      ? t('routine_conflicts_none_desc')
+                      : t('routine_conflicts_found_desc')}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            {/* Chat-to-Cart Action Bar */}
-            <div className="routine-cta-wrap">
-              <div className="routine-total-price">
-                <span className="price-label">Complete Regimen:</span>
-                <span className="price-val">${routineResult.totalCostUsd?.toFixed(2)}</span>
+              {/* Chat-to-Cart Action Bar */}
+              <div className="routine-cta-wrap">
+                <div className="routine-total-price">
+                  <span className="price-label">{t('routine_complete_regimen')}:</span>
+                  <span className="price-val">${routineResult.totalCostUsd?.toFixed(2)}</span>
+                  {hasSharedAmPmProducts && (
+                    <span className="price-note">{t('routine_total_once_note')}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-chat-to-cart"
+                  onClick={handleAddEntireRoutineToCart}
+                >
+                  <ShoppingBag size={18} />
+                  <span>{t('routine_add_entire_btn')}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-save-routine"
+                  onClick={handleSaveRoutine}
+                  disabled={saving}
+                >
+                  <Bookmark size={16} />
+                  <span>{saving ? '...' : t('routine_save_btn')}</span>
+                </button>
               </div>
-              <button
-                className="btn btn-primary btn-chat-to-cart"
-                onClick={handleAddEntireRoutineToCart}
-              >
-                <ShoppingBag size={18} />
-                <span>Add Entire Routine to Cart</span>
-              </button>
-              <button
-                className="btn btn-secondary btn-save-routine"
-                onClick={handleSaveRoutine}
-                disabled={saving}
-              >
-                <Bookmark size={16} />
-                <span>{saving ? '...' : 'Save'}</span>
-              </button>
             </div>
-          </div>
+            <p className="routine-disclaimer">{t('routine_disclaimer')}</p>
+          </>
         )}
 
         {/* Morning & Evening Columns */}
@@ -322,53 +353,59 @@ export default function RoutineView() {
               </div>
 
               <div className="routine-steps-list">
-                {routineResult.detailedSteps?.filter(s => s.timing === 'PM').map((step, idx) => (
-                  <div
-                    key={idx}
-                    className="routine-step-item"
-                    aria-label={`${t('routine_pm_title')} — ${t('routine_step_label').replace('{order}', String(step.stepOrder))}: ${step.stepName}`}
-                  >
-                    <div className="step-num-badge pm-step-num">
-                      {t('routine_step_label').replace('{order}', String(step.stepOrder))}
-                    </div>
-                    <div className="step-content">
-                      <div className="step-title-row">
-                        <span className="step-name">{step.stepName}</span>
+                {pmSteps.map((step, idx) => {
+                  const isSharedWithAm = Boolean(step.product?.id && amProductIds.has(step.product.id));
+                  return (
+                    <div
+                      key={idx}
+                      className="routine-step-item"
+                      aria-label={`${t('routine_pm_title')} — ${t('routine_step_label').replace('{order}', String(step.stepOrder))}: ${step.stepName}`}
+                    >
+                      <div className="step-num-badge pm-step-num">
+                        {t('routine_step_label').replace('{order}', String(step.stepOrder))}
                       </div>
-                      <p className="step-desc">{step.description}</p>
-                      {step.product && (
-                        <div className="step-product-mini">
-                          <Link to={`/products/${step.product.id || step.product.code}`} className="step-prod-link">
-                            <img
-                              src={getProductImage(step.product)}
-                              alt={step.product.name}
-                              className="step-prod-img"
-                              onError={(e) => { e.currentTarget.src = DEFAULT_PRODUCT_IMAGE; }}
-                            />
-                            <div className="step-prod-info">
-                              <span className="step-prod-brand">{step.product.brandName}</span>
-                              <span className="step-prod-name" title={step.product.name}>{step.product.name}</span>
-                              <span className="step-prod-price">${step.product.priceUsd?.toFixed(2)}</span>
-                            </div>
-                          </Link>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-secondary step-cart-btn"
-                            aria-label={t('routine_add_item_aria').replace('{name}', step.product.name)}
-                            title={t('routine_add_item_aria').replace('{name}', step.product.name)}
-                            onClick={() => {
-                              addItemToCart(step.product, 1);
-                              toast.success(t('routine_toast_added_one').replace('{name}', step.product.name));
-                            }}
-                          >
-                            <Plus size={14} aria-hidden="true" />
-                            <span className="step-cart-label">{t('routine_add_btn')}</span>
-                          </button>
+                      <div className="step-content">
+                        <div className="step-title-row">
+                          <span className="step-name">{step.stepName}</span>
+                          {isSharedWithAm && (
+                            <span className="step-shared-badge">{t('routine_used_both_badge')}</span>
+                          )}
                         </div>
-                      )}
+                        <p className="step-desc">{step.description}</p>
+                        {step.product && (
+                          <div className="step-product-mini">
+                            <Link to={`/products/${step.product.id || step.product.code}`} className="step-prod-link">
+                              <img
+                                src={getProductImage(step.product)}
+                                alt={step.product.name}
+                                className="step-prod-img"
+                                onError={(e) => { e.currentTarget.src = DEFAULT_PRODUCT_IMAGE; }}
+                              />
+                              <div className="step-prod-info">
+                                <span className="step-prod-brand">{step.product.brandName}</span>
+                                <span className="step-prod-name" title={step.product.name}>{step.product.name}</span>
+                                <span className="step-prod-price">${step.product.priceUsd?.toFixed(2)}</span>
+                              </div>
+                            </Link>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-secondary step-cart-btn"
+                              aria-label={t('routine_add_item_aria').replace('{name}', step.product.name)}
+                              title={t('routine_add_item_aria').replace('{name}', step.product.name)}
+                              onClick={() => {
+                                addItemToCart(step.product, 1);
+                                toast.success(t('routine_toast_added_one').replace('{name}', step.product.name));
+                              }}
+                            >
+                              <Plus size={14} aria-hidden="true" />
+                              <span className="step-cart-label">{t('routine_add_btn')}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -379,7 +416,7 @@ export default function RoutineView() {
           <div className="routine-saved-section animate-fadeIn">
             <h3 className="saved-section-title">
               <Bookmark size={20} color="var(--accent)" />
-              <span>Your Saved Skincare Routines</span>
+              <span>{t('routine_saved_title')}</span>
             </h3>
 
             <div className="saved-routines-grid">
@@ -393,9 +430,11 @@ export default function RoutineView() {
                       </span>
                     </div>
                     <button
+                      type="button"
                       className="btn-delete-saved"
                       onClick={() => handleDeleteSaved(sr.id)}
-                      title="Delete saved routine"
+                      title={t('routine_delete_saved_title')}
+                      aria-label={t('routine_delete_saved_title')}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -416,14 +455,15 @@ export default function RoutineView() {
                     )}
                   </div>
                   <button
+                    type="button"
                     className="btn btn-secondary btn-sm saved-routine-cart-btn"
                     onClick={() => {
                       sr.products?.forEach(p => addItemToCart(p, 1));
-                      toast.success(`Added ${sr.products.length} products to cart!`);
+                      toast.success(t('routine_toast_added_saved').replace('{count}', String(sr.products.length)));
                     }}
                   >
                     <ShoppingBag size={14} />
-                    <span>Add to Cart</span>
+                    <span>{t('prod_add_to_cart')}</span>
                   </button>
                 </div>
               ))}

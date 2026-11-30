@@ -46,6 +46,22 @@
   margin-bottom: 0;
 }
 
+.routine-guest-signin-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.routine-guest-signin-link:hover {
+  color: var(--primary);
+}
+
 /* Quick Filter Card — full container width, single row >= 1024px */
 .routine-filter-card {
   display: flex;
@@ -195,6 +211,19 @@
   font-weight: 700;
   color: var(--success-dark);
   line-height: 1.15;
+}
+
+.routine-total-price .price-note {
+  font-size: 0.72rem;
+  color: var(--success-hover);
+  margin-top: 2px;
+}
+
+.routine-disclaimer {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin: 0 0 20px 4px;
+  line-height: 1.4;
 }
 
 .btn-chat-to-cart {
@@ -366,7 +395,17 @@
 .step-name {
   font-size: 1rem;
   font-weight: 700;
-  color: #2D2520;
+  color: var(--text-primary);
+}
+
+.step-shared-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
 }
 
 .step-desc {
