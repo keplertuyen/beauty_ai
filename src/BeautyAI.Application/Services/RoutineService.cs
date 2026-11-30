@@ -89,14 +89,52 @@ public class RoutineService : IRoutineService
             skincareProducts = allProducts.ToList();
         }
 
-        Product? amCleanser = PickProduct(skincareProducts, new[] { "cleanser", "wash", "foaming" }, skinType, null);
-        Product? amToner = PickProduct(skincareProducts, new[] { "toner", "essence", "antioxidant", "vitamin c" }, skinType, new[] { amCleanser?.Id ?? 0 });
-        Product? amMoisturizer = PickProduct(skincareProducts, new[] { "moisturizer", "day cream", "lotion", "hydrat" }, skinType, new[] { amCleanser?.Id ?? 0, amToner?.Id ?? 0 });
-        Product? amSunscreen = PickProduct(skincareProducts, new[] { "sunscreen", "sun", "spf", "shield" }, skinType, new[] { amCleanser?.Id ?? 0, amToner?.Id ?? 0, amMoisturizer?.Id ?? 0 });
+        Product? amCleanser = PickProduct(
+            skincareProducts,
+            new[] { "cleanser", "face wash", "foaming", "wash" },
+            skinType,
+            excludeIds: null,
+            excludePredicate: IsExfoliantOrEnzyme);
 
-        Product? pmCleanser = PickProduct(skincareProducts, new[] { "cleansing balm", "cleansing oil", "cleanser", "wash" }, skinType, null) ?? amCleanser;
-        Product? pmTreatment = PickProduct(skincareProducts, new[] { "retinol", "bha", "serum", "treatment", "peeling", "night" }, skinType, new[] { pmCleanser?.Id ?? 0, amToner?.Id ?? 0 });
-        Product? pmMoisturizer = PickProduct(skincareProducts, new[] { "night cream", "barrier", "repair", "moisturizer", "cream" }, skinType, new[] { pmCleanser?.Id ?? 0, pmTreatment?.Id ?? 0 }) ?? amMoisturizer;
+        Product? amToner = PickProduct(
+            skincareProducts,
+            new[] { "toner", "essence", "mist", "antioxidant", "vitamin c" },
+            skinType,
+            excludeIds: new[] { amCleanser?.Id ?? 0 },
+            excludePredicate: IsFaceOil);
+
+        Product? amMoisturizer = PickProduct(
+            skincareProducts,
+            new[] { "moisturizer", "day cream", "gel cream", "lotion", "hydrat" },
+            skinType,
+            excludeIds: new[] { amCleanser?.Id ?? 0, amToner?.Id ?? 0 },
+            excludePredicate: IsFaceOil);
+
+        Product? amSunscreen = PickProduct(
+            skincareProducts,
+            new[] { "sunscreen", "sun", "spf", "shield" },
+            skinType,
+            excludeIds: new[] { amCleanser?.Id ?? 0, amToner?.Id ?? 0, amMoisturizer?.Id ?? 0 });
+
+        Product? pmCleanser = PickProduct(
+            skincareProducts,
+            new[] { "cleansing balm", "cleansing oil", "cleanser", "wash" },
+            skinType,
+            excludeIds: new[] { amCleanser?.Id ?? 0, amToner?.Id ?? 0, amMoisturizer?.Id ?? 0, amSunscreen?.Id ?? 0 },
+            excludePredicate: IsExfoliantOrEnzyme) ?? amCleanser;
+
+        Product? pmTreatment = PickProduct(
+            skincareProducts,
+            new[] { "retinol", "bha", "serum", "treatment", "peeling", "night" },
+            skinType,
+            excludeIds: new[] { amCleanser?.Id ?? 0, pmCleanser?.Id ?? 0, amToner?.Id ?? 0, amSunscreen?.Id ?? 0 });
+
+        Product? pmMoisturizer = PickProduct(
+            skincareProducts,
+            new[] { "night cream", "barrier", "repair", "sleeping", "moisturizer", "cream" },
+            skinType,
+            excludeIds: new[] { pmCleanser?.Id ?? 0, pmTreatment?.Id ?? 0, amCleanser?.Id ?? 0, amToner?.Id ?? 0, amSunscreen?.Id ?? 0, amMoisturizer?.Id ?? 0 },
+            excludePredicate: IsFaceOil) ?? amMoisturizer;
 
         var allRecommended = new[] { amCleanser, amToner, amMoisturizer, amSunscreen, pmCleanser, pmTreatment, pmMoisturizer }
             .Where(p => p != null)
@@ -125,7 +163,7 @@ public class RoutineService : IRoutineService
         AddStep(amMoisturizer, "AM", 3, "Moisturize", "Lock in lightweight moisture without clogging pores.", amList);
         AddStep(amSunscreen, "AM", 4, "Sun Protection", "Broad-spectrum UV protection to prevent premature aging and hyperpigmentation.", amList);
 
-        AddStep(pmCleanser, "PM", 1, "Double Cleanse", "Thoroughly remove daily grime, pollutants, and SPF residue.", pmList);
+        AddStep(pmCleanser, "PM", 1, "Evening Cleanse", "Thoroughly remove daily grime, pollutants, and SPF residue.", pmList);
         AddStep(pmTreatment, "PM", 2, "Targeted Treatment", "Cellular renewal and targeted concern repair (Retinoid / BHA / Peptides).", pmList);
         AddStep(pmMoisturizer, "PM", 3, "Night Recovery", "Intense barrier replenishment and overnight skin restoration.", pmList);
 
@@ -214,14 +252,46 @@ public class RoutineService : IRoutineService
         return await _routineRepository.DeleteAsync(routineId, userId, cancellationToken);
     }
 
+    private static bool IsExfoliantOrEnzyme(Product p)
+    {
+        var text = $"{p.Category?.Name} {p.Name}".ToLowerInvariant();
+        return text.Contains("enzyme", StringComparison.Ordinal) ||
+               text.Contains("polish", StringComparison.Ordinal) ||
+               text.Contains("scrub", StringComparison.Ordinal) ||
+               text.Contains("peel", StringComparison.Ordinal) ||
+               text.Contains("exfoliat", StringComparison.Ordinal) ||
+               text.Contains("glycolic", StringComparison.Ordinal) ||
+               text.Contains("salicylic", StringComparison.Ordinal) ||
+               text.Contains("retinol", StringComparison.Ordinal);
+    }
+
+    private static bool IsFaceOil(Product p)
+    {
+        var text = $"{p.Category?.Name} {p.Name}".ToLowerInvariant();
+        if (text.Contains("cleansing oil", StringComparison.Ordinal))
+            return false;
+        return text.Contains("face oil", StringComparison.Ordinal) ||
+               text.Contains("facial oil", StringComparison.Ordinal) ||
+               text.Contains("beauty oil", StringComparison.Ordinal) ||
+               text.Contains("marula oil", StringComparison.Ordinal) ||
+               text.Contains("rosehip oil", StringComparison.Ordinal);
+    }
+
     private Product? PickProduct(
         IReadOnlyList<Product> products,
         string[] keywords,
         string skinType,
-        IEnumerable<int>? excludeIds)
+        IEnumerable<int>? excludeIds,
+        Func<Product, bool>? excludePredicate = null)
     {
         var excludeSet = excludeIds?.ToHashSet() ?? new HashSet<int>();
-        var candidates = products.Where(p => !excludeSet.Contains(p.Id)).ToList();
+        var candidates = products
+            .Where(p => !excludeSet.Contains(p.Id))
+            .Where(p => excludePredicate == null || !excludePredicate(p))
+            .ToList();
+
+        if (candidates.Count == 0)
+            return null;
 
         var matches = candidates.Where(p =>
             keywords.Any(k =>
@@ -232,7 +302,7 @@ public class RoutineService : IRoutineService
 
         if (matches.Count == 0)
         {
-            matches = candidates;
+            return null;
         }
 
         var skinMatches = matches.Where(p =>
@@ -242,7 +312,11 @@ public class RoutineService : IRoutineService
         ).ToList();
 
         var pool = skinMatches.Count > 0 ? skinMatches : matches;
-        return pool.OrderByDescending(p => p.PriceUsd).FirstOrDefault() ?? candidates.FirstOrDefault();
+        return pool
+            .OrderByDescending(p => p.AvgRating ?? 0m)
+            .ThenByDescending(p => p.ReviewsCount)
+            .ThenByDescending(p => p.PriceUsd)
+            .FirstOrDefault();
     }
 
     private async Task<List<ProductSummaryDto>> LoadProductSummariesAsync(
