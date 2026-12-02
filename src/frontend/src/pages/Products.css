@@ -425,13 +425,13 @@
 }
 
 /* 2-Column Uniform Grid for Skin Type Buttons */
-.skin-type-grid {
+.products-page .skin-type-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 7px;
 }
 
-.skin-type-btn {
+.products-page .skin-type-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -449,13 +449,13 @@
   text-align: center;
 }
 
-.skin-type-btn:hover {
+.products-page .skin-type-btn:hover {
   background: #F2ECE4;
   border-color: #D2C3B3;
   color: #2C2018;
 }
 
-.skin-type-btn.active {
+.products-page .skin-type-btn.active {
   background: #4A3728;
   border-color: #4A3728;
   color: #FFFFFF;
